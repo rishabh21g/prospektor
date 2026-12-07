@@ -23,7 +23,9 @@ from prospektor.interfaces.api_v2.deps import get_resources
 from prospektor.interfaces.api_v2.errors import ApiError
 from prospektor.interfaces.api_v2.resources import Resources
 from prospektor.interfaces.api_v2.sse import RedisChannel, StreamTimings, Subscribe
+from prospektor.lake.regions import RegionFiles
 from prospektor.pipeline.models import Place
+from prospektor.sources.bulk.overture import OvertureConnector
 from prospektor.storage.redis import RedisCoordination
 from prospektor.workers.runtime import get_worker_settings
 from prospektor.workers.submit import CancelRequest, announce_cancel
@@ -89,13 +91,14 @@ class PlaceCount(BaseModel):
 
 
 class PlaceCounts:
-    """Counts over the local pipeline's Overture extract when one is already on this machine. Never downloads.
+    """Counts over the Overture region file a search already left in the places lake. Never downloads.
 
-    The places lake replaces this; until then an area nobody searched has no count.
+    `home` is `PROSPEKTOR_LAKE_CACHE_DIR`, the directory `worker-search` writes; an area nobody searched has no count.
     """
 
     def __init__(self, home: Path):
         self._home = home
+        self._regions = RegionFiles(OvertureConnector(), home)
         self._slots = asyncio.Semaphore(_COUNTS_AT_ONCE)
 
     def _release(self) -> str | None:
@@ -113,8 +116,8 @@ class PlaceCounts:
         release = self._release()
         if release is None:
             return None
-        extract = overture.region_cache_path(bbox, self._home, release)
-        if not extract.exists():
+        extract = self._regions.local_file(release, bbox)
+        if extract is None:
             return None
         rows = overture.query_places(extract, categories, min_confidence)
         step = max(1, -(-len(rows) // MAX_POINTS))

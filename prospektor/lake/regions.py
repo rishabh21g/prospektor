@@ -36,6 +36,11 @@ class RegionFiles:
     def is_local(self, release: str, bbox: BBox) -> bool:
         return self._path(release, bbox).exists()
 
+    def local_file(self, release: str, bbox: BBox) -> Path | None:
+        """The region's file when a search already fetched it; never downloads."""
+        path = self._path(release, bbox)
+        return path if path.exists() else None
+
     def fetch(self, release: str, bbox: BBox) -> None:
         """Have the region's file on disk: the slow step of a region's first search."""
         self._file(release, bbox)
