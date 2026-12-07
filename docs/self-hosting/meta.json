@@ -1,0 +1,1 @@
+{ "title": "Self-hosting", "pages": ["index", "docker-compose", "dokploy", "vps", "configuration", "upgrades-and-backups", "security"] }

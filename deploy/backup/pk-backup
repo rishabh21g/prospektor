@@ -1,0 +1,139 @@
+#!/bin/bash
+# Nightly logical backups of the Prospektor database, kept on a volume.
+#
+#   pk-backup loop          dump now if there is no dump, then every day at PROSPEKTOR_BACKUP_SCHEDULE (UTC)
+#   pk-backup now           one dump, retention, and the off-site copy when it is configured
+#   pk-backup drill         restore the newest dump into a scratch database, check it, drop it
+#   pk-backup healthcheck   exit 0 if a dump succeeded in the last 26 hours
+#   pk-backup list          the dumps on the volume
+#
+# Connection: the libpq variables (PGHOST, PGUSER, PGDATABASE, PGPASSWORD), as the superuser.
+# The volume is on the database's own server. Without the off-site copy, losing the server loses both.
+set -euo pipefail
+
+DIR="${PROSPEKTOR_BACKUP_DIR:-/backups}"
+DUMPS="$DIR/dumps"
+KEEP_DAYS="${PROSPEKTOR_BACKUP_KEEP_DAYS:-14}"
+SCHEDULE="${PROSPEKTOR_BACKUP_SCHEDULE:-02:00}"
+DRILL_DB="${PROSPEKTOR_BACKUP_DRILL_DB:-prospektor_drill}"
+CHECKED_TABLES="orgs users api_keys credit_ledger leads suppression_entries"
+
+log() { printf '%s backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+
+newest() { find "$DUMPS" -maxdepth 1 -name 'prospektor-*.dump' 2>/dev/null | sort | tail -n 1; }
+
+offsite_configured() { [ -n "${PROSPEKTOR_BACKUP_S3_BUCKET:-}" ]; }
+
+# OPTIONAL, and never run against a real bucket: prove it with a restore before relying on it.
+# The dump is encrypted here, so the provider holds ciphertext only. To read one back:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PROSPEKTOR_BACKUP_ENCRYPTION_KEY -in X.dump.enc -out X.dump
+upload_offsite() {
+    local file="$1" name encrypted url
+    : "${PROSPEKTOR_BACKUP_S3_ENDPOINT_URL:?needed for the off-site copy}"
+    : "${PROSPEKTOR_BACKUP_S3_ACCESS_KEY_ID:?needed for the off-site copy}"
+    : "${PROSPEKTOR_BACKUP_S3_SECRET_ACCESS_KEY:?needed for the off-site copy}"
+    : "${PROSPEKTOR_BACKUP_ENCRYPTION_KEY:?needed for the off-site copy: dumps are never uploaded in clear}"
+    name="$(basename "$file").enc"
+    encrypted="$DIR/.upload.enc"
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PROSPEKTOR_BACKUP_ENCRYPTION_KEY -in "$file" -out "$encrypted" || return 1
+    url="${PROSPEKTOR_BACKUP_S3_ENDPOINT_URL%/}/${PROSPEKTOR_BACKUP_S3_BUCKET}/dumps/$(date -u +%Y/%m/%d)/$name"
+    curl --fail --silent --show-error --retry 3 \
+         --aws-sigv4 "aws:amz:${PROSPEKTOR_BACKUP_S3_REGION:-auto}:s3" \
+         --user "${PROSPEKTOR_BACKUP_S3_ACCESS_KEY_ID}:${PROSPEKTOR_BACKUP_S3_SECRET_ACCESS_KEY}" \
+         --upload-file "$encrypted" "$url" || { rm -f "$encrypted"; return 1; }
+    rm -f "$encrypted"
+    log "uploaded dumps/…/$name to the backup bucket"
+}
+
+# Every step is checked by hand: the callers use `dump_now || ...`, where `set -e` does not apply.
+dump_now() {
+    local name partial file
+    mkdir -p "$DUMPS" || return 1
+    name="prospektor-$(date -u +%Y%m%dT%H%M%SZ).dump"
+    partial="$DUMPS/.$name.partial"
+    file="$DUMPS/$name"
+    rm -f "$DUMPS"/.*.partial
+    pg_dump --format=custom --file "$partial" || return 1
+    # An archive pg_restore cannot list is not a backup.
+    pg_restore --list "$partial" >/dev/null || return 1
+    mv "$partial" "$file" || return 1
+    log "wrote $name ($(du -h "$file" | cut -f1))"
+    find "$DUMPS" -maxdepth 1 -name 'prospektor-*.dump' -mtime "+$KEEP_DAYS" -print -delete | sed 's/^/expired: /'
+    if offsite_configured; then
+        upload_offsite "$file" || { log "FAILED: off-site upload; the dump is on the volume only"; return 1; }
+    fi
+    touch "$DIR/.last-success"
+    if [ -n "${PROSPEKTOR_BACKUP_HEARTBEAT_URL:-}" ]; then
+        curl --fail --silent --show-error --max-time 10 "$PROSPEKTOR_BACKUP_HEARTBEAT_URL" >/dev/null || log "heartbeat ping failed"
+    fi
+}
+
+seconds_until_schedule() {
+    local now target
+    now="$(date -u +%s)"
+    target="$(date -u -d "today $SCHEDULE" +%s)"
+    if [ "$target" -le "$now" ]; then target=$((target + 86400)); fi
+    echo $((target - now))
+}
+
+loop() {
+    trap 'log "stopping"; exit 0' TERM INT
+    offsite_configured && log "off-site copy: on" || log "off-site copy: off (dumps stay on this server only)"
+    if [ -z "$(newest)" ]; then
+        dump_now || log "FAILED: first dump"
+    fi
+    while true; do
+        sleep "$(seconds_until_schedule)" &
+        wait $!
+        dump_now || log "FAILED: nightly dump"
+    done
+}
+
+count() { psql -X -A -t -v ON_ERROR_STOP=1 -d "$1" -c "SELECT count(*) FROM $2"; }
+
+scalar() { psql -X -A -t -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
+
+# Restore, then check meaning, not only counts.
+drill() {
+    local file failed=0 live restored table
+    file="${1:-$(newest)}"
+    [ -n "$file" ] || { log "no dump to restore"; exit 1; }
+    log "drill: restoring $(basename "$file") into $DRILL_DB"
+    dropdb --if-exists "$DRILL_DB"
+    createdb "$DRILL_DB"
+    pg_restore --exit-on-error --dbname "$DRILL_DB" "$file"
+
+    live="$(scalar "$PGDATABASE" 'SELECT version_num FROM alembic_version')"
+    restored="$(scalar "$DRILL_DB" 'SELECT version_num FROM alembic_version')"
+    echo "schema revision: live=$live restored=$restored"
+    [ "$live" = "$restored" ] || { echo "  MISMATCH (expected only if a deploy migrated after the dump)"; failed=1; }
+
+    for table in $CHECKED_TABLES; do
+        live="$(count "$PGDATABASE" "$table")"
+        restored="$(count "$DRILL_DB" "$table")"
+        echo "rows $table: live=$live restored=$restored"
+        if [ "$restored" -gt "$live" ] || { [ "$live" -gt 0 ] && [ "$restored" -eq 0 ]; }; then
+            echo "  SUSPECT"; failed=1
+        fi
+    done
+
+    restored="$(scalar "$DRILL_DB" "SELECT count(*) FROM pg_class WHERE relname IN ('searches','leads','lead_contacts') AND relrowsecurity")"
+    echo "row-level security on searches, leads, lead_contacts: $restored of 3"
+    [ "$restored" = "3" ] || failed=1
+
+    restored="$(scalar "$DRILL_DB" "SELECT count(*) FROM orgs o WHERE o.credit_balance <> COALESCE((SELECT sum(delta) FROM credit_ledger l WHERE l.org_id = o.id), 0)")"
+    echo "orgs whose balance differs from their ledger: $restored"
+    [ "$restored" = "0" ] || failed=1
+
+    dropdb "$DRILL_DB"
+    if [ "$failed" -eq 0 ]; then log "drill: PASSED"; else log "drill: FAILED"; exit 1; fi
+}
+
+case "${1:-}" in
+    loop) loop ;;
+    now) dump_now || { log "FAILED: dump"; exit 1; } ;;
+    drill) shift; drill "$@" ;;
+    healthcheck) [ -n "$(find "$DIR/.last-success" -mmin -1560 2>/dev/null)" ] ;;
+    list) ls -lh "$DUMPS" ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
+esac

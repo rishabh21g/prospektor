@@ -1,0 +1,41 @@
+@import "tailwindcss" source(none);
+@import "../../styles/theme.css";
+@import "../../styles/tokens.css";
+/* Fumadocs' shadcn preset reads the shadcn names theme.css points at the product's palette. */
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
+
+@source "../../app/(docs)";
+@source "../../components/docs";
+@source "../../components/shell/wordmark.tsx";
+@source "../../lib/docs";
+
+@layer base {
+  html {
+    background: var(--paper);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-weight: 450;
+  }
+}
+
+/* The page title in the narrator's serif, as on the rest of the site. */
+#nd-page h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Links in prose: ink with a quiet underline, the flag colour only on hover. */
+.prose a:not([data-card]) {
+  color: var(--ink);
+  text-decoration-color: var(--line-control);
+}
+
+.prose a:not([data-card]):hover {
+  text-decoration-color: var(--flag);
+}

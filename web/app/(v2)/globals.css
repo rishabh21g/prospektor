@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "../../styles/theme.css";
+@import "../../styles/tokens.css";
+
+@source "../../app/(v2)";
+@source "../../components";
+@source "../../lib";
+
+@layer base {
+  html {
+    background: var(--paper);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    font-weight: 450;
+    overflow-x: clip;
+  }
+}
+
+/* Re-skin on arrival, without editing registry files (components.md §7 rule 6). Unlayered,
+   so these win over the components' own utility classes. */
+
+/* A press darkens one step; nothing scales (micro-interactions §2.1). */
+.wensity-button:active,
+[data-slot='sidebar-toggle']:active,
+[data-slot='sidebar-header']:active {
+  scale: 1;
+  transform: none;
+}
+
+/* Control borders use line-control, the one neutral that reaches 3:1 on paper. */
+[data-wensity-input]:not([data-error]):not([data-disabled]) {
+  border-color: var(--line-control);
+}
+
+[data-wensity-input]:not([data-error]):not([data-disabled]):is(:hover, :focus-within) {
+  border-color: var(--ink);
+}
+
+[data-wensity-input][data-error] {
+  border-color: var(--danger);
+}
+
+/* The active stage: a ring that expands and fades. The only looping animation in the product
+   (micro-interactions §2.3); the reduced-motion rule in tokens.css leaves the static dot. */
+.stage-ring {
+  animation: stage-ring 1.8s var(--ease-out) infinite;
+}
+
+@keyframes stage-ring {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-ring { display: none; }
+}
+
+/* Map-sheet textures, drawn behind an element's content and never over it. `.map-contours` is
+   relief lines; `.map-grid` is a graticule. Set `--map-tint` to one of the legend colours. */
+.map-contours,
+.map-grid {
+  position: relative;
+  isolation: isolate;
+}
+
+.map-contours::before,
+.map-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.map-contours::before {
+  background: var(--map-tint, var(--map-contour));
+  opacity: 0.16;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='380' viewBox='0 0 520 380' fill='none' stroke='black' stroke-width='1.1'%3E%3Cpath d='M-20 70c60-38 110-30 160-6s96 34 150 8 104-58 170-40 70 44 80 60'/%3E%3Cpath d='M-20 118c58-34 112-22 164 2s98 30 150 6 100-52 162-36 76 44 84 62'/%3E%3Cpath d='M-20 170c50-26 104-12 150 10s110 28 168 0 96-48 150-34 78 46 92 66'/%3E%3Cpath d='M-20 226c44-18 92-2 140 16s118 30 180 2 90-46 140-30 82 46 100 64'/%3E%3Cpath d='M-20 286c40-12 86 8 132 22s124 26 190-2 88-42 132-28 86 40 106 58'/%3E%3Cpath d='M-20 344c38-8 80 14 126 26s128 22 196-4 84-38 124-26 90 34 114 50'/%3E%3Cpath d='M196 150c18-16 46-18 66-6s24 36 6 52-50 20-70 6-20-36-2-52z'/%3E%3Cpath d='M214 164c10-8 26-8 36-2s12 20 2 28-28 10-38 2-10-20 0-28z'/%3E%3Cpath d='M392 262c14-12 36-12 50-2s16 28 2 40-38 14-52 2-14-28 0-40z'/%3E%3C/svg%3E") 0 0 / 520px 380px;
+}
+
+.map-grid::before {
+  background-image:
+    linear-gradient(to right, var(--map-tint, var(--line)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--map-tint, var(--line)) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.5;
+  mask: linear-gradient(to bottom, black, transparent 85%);
+}
+
+/* MapLibre's attribution, in the product's type and colours. */
+.maplibregl-ctrl-attrib {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  background: color-mix(in oklch, var(--paper) 85%, transparent) !important;
+  color: var(--ink-2);
+}
+
+.maplibregl-ctrl-attrib a,
+.maplibregl-ctrl-attrib-inner { color: var(--ink-2) !important; }
+.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+/* Wensity's switch moves its knob from the token CSS its CLI writes, which is not installed
+   here (never run `wensity init`): the travel is stated by hand. Track minus padding minus knob. */
+[data-slot='switch-knob'] { transition: translate var(--dur-instant) var(--ease-out); }
+[data-slot='switch-knob'][data-checked] { translate: 1rem 0; }
+[data-slot='switch-knob'][data-size='md'][data-checked] { translate: 1.25rem 0; }
+[data-slot='switch-knob'][data-size='lg'][data-checked] { translate: 1.5rem 0; }
+
+/* Switching a tab, a step or a page eases the new content in instead of swapping it. The
+   reduced-motion rule in tokens.css shortens this to nothing. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+[role='tabpanel']:not([hidden]),
+[data-slot='stepper-content']:not([hidden]) {
+  animation: panel-in 240ms var(--ease-out) both;
+}
+
+/* Pages fade only: a transform would briefly re-anchor sticky headers and the virtual list. */
+@keyframes page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.page-in {
+  animation: page-in 200ms var(--ease-out) both;
+}

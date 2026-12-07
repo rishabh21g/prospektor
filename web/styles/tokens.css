@@ -1,0 +1,398 @@
+/* Prospektor's token layer: pine and cream. Light pages are a warm sheet with pine ink; dark
+   pages are pine with cream ink. One warm accent (flame on light, coral on dark) marks what was
+   found, the active step and the one word a headline leans on.
+   Import order: tailwindcss, theme.css, this file. Fonts come from next/font. */
+
+/* The theme is driven by a .dark class on <html>, not prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Brand colours, the same in both themes: landing sections pick them directly. */
+  --pine: #001c16;
+  --pine-raised: #0a2a22;
+  --pine-deep: #00130f;
+  --sheet: #f6f1e7;
+  --sheet-raised: #fbf8f2;
+  --cream: #eee3ce;
+  --flame: #ed5126;
+  --flame-text: #b83d17;
+  --coral: #ff8a66;
+  --stone: #9e9788;
+  --snow: #fafafa;
+
+  --paper: var(--sheet);
+  --paper-sunk: #efe8da;
+  --paper-raised: var(--sheet-raised);
+  --line: color-mix(in oklab, var(--pine) 11%, var(--sheet));
+  --line-strong: color-mix(in oklab, var(--pine) 20%, var(--sheet));
+  --line-control: color-mix(in oklab, var(--pine) 48%, var(--sheet));
+  --ink: var(--pine);
+  --ink-2: color-mix(in oklab, var(--pine) 76%, var(--sheet));
+  --ink-3: color-mix(in oklab, var(--pine) 62%, var(--sheet));
+  --flag: var(--flame);
+  --flag-text: var(--flame-text);
+  --flag-wash: color-mix(in oklab, var(--flame) 12%, var(--sheet));
+  --verified: #2c7a57;
+  --caution: #96620d;
+  --danger: #b42318;
+  --info: #1f6a86;
+
+  /* The map's legend, tuned to sit on the sheet. Each has a mark, a text colour that reaches
+     4.5:1 on paper, and a wash. None is the accent's hue. */
+  --map-water: #5b8fa0;
+  --map-water-text: #2f6474;
+  --map-water-wash: color-mix(in oklab, #5b8fa0 12%, var(--sheet));
+  --map-park: #5f8f6b;
+  --map-park-text: #366546;
+  --map-park-wash: color-mix(in oklab, #5f8f6b 13%, var(--sheet));
+  --map-road: #c9a35a;
+  --map-road-text: #7d5f1d;
+  --map-road-wash: color-mix(in oklab, #c9a35a 15%, var(--sheet));
+  --map-contour: #b07a5a;
+  --map-contour-text: #80513a;
+  --map-contour-wash: color-mix(in oklab, #b07a5a 13%, var(--sheet));
+
+  /* Elevation 1 (menus, toasts, cards on the sheet) and 2 (dialogs, sheets). */
+  --float-1: 0 1px 2px rgb(0 28 22 / 0.06), 0 10px 28px -10px rgb(0 28 22 / 0.18);
+  --float-2: 0 2px 4px rgb(0 28 22 / 0.08), 0 28px 64px -16px rgb(0 28 22 / 0.3);
+
+  --dur-instant: 80ms;
+  --dur-quick: 150ms;
+  --dur-move: 200ms;
+  --dur-settle: 300ms;
+}
+
+.dark {
+  --paper: var(--pine);
+  --paper-sunk: var(--pine-deep);
+  --paper-raised: var(--pine-raised);
+  --line: color-mix(in oklab, var(--cream) 11%, var(--pine));
+  --line-strong: color-mix(in oklab, var(--cream) 20%, var(--pine));
+  --line-control: color-mix(in oklab, var(--cream) 42%, var(--pine));
+  --ink: var(--cream);
+  --ink-2: color-mix(in oklab, var(--cream) 74%, var(--pine));
+  --ink-3: color-mix(in oklab, var(--cream) 58%, var(--pine));
+  --flag: var(--coral);
+  --flag-text: var(--coral);
+  --flag-wash: color-mix(in oklab, var(--coral) 16%, var(--pine));
+  --verified: #6fc39a;
+  --caution: #e0b35c;
+  --danger: #ff8f80;
+  --info: #7fc1d8;
+
+  --map-water: #6ea6b8;
+  --map-water-text: #9cc9d6;
+  --map-water-wash: color-mix(in oklab, #6ea6b8 16%, var(--pine));
+  --map-park: #7fb08b;
+  --map-park-text: #a9d2b2;
+  --map-park-wash: color-mix(in oklab, #7fb08b 16%, var(--pine));
+  --map-road: #d8b46c;
+  --map-road-text: #e6cb94;
+  --map-road-wash: color-mix(in oklab, #d8b46c 16%, var(--pine));
+  --map-contour: #c99272;
+  --map-contour-text: #e0b59c;
+  --map-contour-wash: color-mix(in oklab, #c99272 16%, var(--pine));
+
+  /* A shadow on pine is nearly invisible, so a floating layer gets an edge as well. */
+  --float-1: 0 0 0 1px var(--line-strong), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --float-2: 0 0 0 1px var(--line-strong), 0 28px 64px -16px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-paper-raised: var(--paper-raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-control: var(--line-control);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-flag: var(--flag);
+  --color-flag-text: var(--flag-text);
+  --color-flag-wash: var(--flag-wash);
+  --color-verified: var(--verified);
+  --color-caution: var(--caution);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-map-water: var(--map-water);
+  --color-map-water-text: var(--map-water-text);
+  --color-map-water-wash: var(--map-water-wash);
+  --color-map-park: var(--map-park);
+  --color-map-park-text: var(--map-park-text);
+  --color-map-park-wash: var(--map-park-wash);
+  --color-map-road: var(--map-road);
+  --color-map-road-text: var(--map-road-text);
+  --color-map-road-wash: var(--map-road-wash);
+  --color-map-contour: var(--map-contour);
+  --color-map-contour-text: var(--map-contour-text);
+  --color-map-contour-wash: var(--map-contour-wash);
+  --color-pine: var(--pine);
+  --color-pine-raised: var(--pine-raised);
+  --color-pine-deep: var(--pine-deep);
+  --color-sheet: var(--sheet);
+  --color-sheet-raised: var(--sheet-raised);
+  --color-cream: var(--cream);
+  --color-flame: var(--flame);
+  --color-flame-text: var(--flame-text);
+  --color-coral: var(--coral);
+  --color-stone: var(--stone);
+  --color-snow: var(--snow);
+
+  /* shadcn names, for registry components that use Tailwind classes instead of var(). */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Three faces: the display grotesk for headlines (still named serif, which existing classes
+     use), Geist for everything read or clicked, Geist Mono for labels, numbers and code. */
+  --font-sans: var(--font-interface), var(--font-interface-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-narrator), var(--font-narrator-ext), var(--font-interface), ui-sans-serif, sans-serif;
+  --font-display: var(--font-narrator), var(--font-narrator-ext), var(--font-interface), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-pixel: var(--font-pixel-face), var(--font-code), ui-monospace, monospace;
+
+  /* Radius by role, not one number. Buttons and chips are pills (rounded-full). */
+  --radius-mark: 4px;
+  --radius-control: 8px;
+  --radius-float: 12px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-float-1: var(--float-1);
+  --shadow-float-2: var(--float-2);
+
+  --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+/* Wensity's primitive layer, written by hand and pointed at the palette.
+   The registry CLI would write its own here; we never run `wensity init`. */
+:root, .dark {
+  --surface-muted: var(--paper-sunk);
+  --border-strong: var(--line-strong);
+
+  --primitive-radius-control: 8px;
+  --primitive-radius-control-sm: 6px;
+  --primitive-radius-surface: 12px;
+  --primitive-radius-item: 4px;
+
+  /* Registry "display" slots are small titles (toast, empty state): the sans, never the narrator. */
+  --primitive-font-display: var(--font-sans);
+  --primitive-font-mono: var(--font-mono);
+
+  --primitive-control-height-sm: 2rem;
+  --primitive-control-height-md: 2.25rem;
+  --primitive-control-height-lg: 2.5rem;
+
+  --primitive-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --primitive-z-overlay: 120;
+  --primitive-z-popover: 130;
+  --primitive-z-toast: 140;
+
+  --primitive-success: var(--verified);
+  --primitive-warning: var(--caution);
+  --primitive-info: var(--info);
+  --primitive-success-border: color-mix(in oklch, var(--verified) 40%, transparent);
+  --primitive-success-surface: color-mix(in oklch, var(--verified) 10%, var(--paper-raised));
+  --primitive-warning-border: color-mix(in oklch, var(--caution) 40%, transparent);
+  --primitive-warning-surface: color-mix(in oklch, var(--caution) 10%, var(--paper-raised));
+  --primitive-info-border: color-mix(in oklch, var(--info) 40%, transparent);
+  --primitive-info-surface: color-mix(in oklch, var(--info) 10%, var(--paper-raised));
+  --primitive-border-subtle: var(--line);
+
+  --primitive-chart-1: var(--chart-1);
+  --primitive-chart-2: var(--chart-2);
+  --primitive-chart-3: var(--chart-3);
+  --primitive-chart-4: var(--chart-4);
+  --primitive-chart-5: var(--chart-5);
+  --primitive-chart-6: var(--ink-2);
+
+  --primitive-text-secondary: var(--ink-2);
+  --primitive-text-hint: var(--ink-3);
+  --primitive-text-placeholder: var(--ink-3);
+  --primitive-ring: var(--ink);
+
+  --primitive-surface-overlay: var(--paper-raised);
+  --primitive-surface-elevated: var(--paper-raised);
+  --primitive-surface-hover: color-mix(in oklch, var(--ink) 6%, transparent);
+  --primitive-surface-active: color-mix(in oklch, var(--ink) 10%, transparent);
+  --primitive-surface-selected: color-mix(in oklch, var(--ink) 8%, transparent);
+
+  --primitive-control-solid: var(--ink);
+  --primitive-control-solid-hover: color-mix(in oklch, var(--ink) 88%, var(--paper));
+  --primitive-control-solid-active: color-mix(in oklch, var(--ink) 78%, var(--paper));
+  --primitive-control-solid-foreground: var(--paper);
+
+  --primitive-destructive: var(--danger);
+  --primitive-destructive-hover: color-mix(in oklch, var(--danger) 88%, var(--ink));
+  --primitive-destructive-active: color-mix(in oklch, var(--danger) 78%, var(--ink));
+  --primitive-destructive-foreground: var(--paper);
+  --primitive-destructive-surface: color-mix(in oklch, var(--danger) 10%, var(--paper-raised));
+  --primitive-destructive-border: color-mix(in oklch, var(--danger) 45%, transparent);
+
+  --primitive-shadow-raised: var(--float-1);
+  --primitive-shadow-overlay: var(--float-1);
+  --primitive-shadow-modal: var(--float-2);
+  --primitive-backdrop: color-mix(in oklch, var(--ink) 20%, transparent);
+}
+
+.dark {
+  --primitive-backdrop: color-mix(in oklch, black 55%, transparent);
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+
+  * { border-color: var(--line); }
+
+  :focus-visible {
+    outline: 2px solid var(--flag);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--flag-wash);
+    color: var(--ink);
+  }
+}
+
+/* The type scale (design-direction §4.1). Named type-* and say-*, not text-*:
+   tailwind-merge reads an unknown text-* class as a colour and drops it beside text-ink. */
+@utility type-hint {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 450;
+}
+
+@utility type-table {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 450;
+}
+
+@utility type-body {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 450;
+}
+
+@utility type-strong {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+}
+
+@utility type-title {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The narrator: full sentences the product says to the person. Never a label or a button. */
+@utility say {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+@utility say-lg {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 2.25rem;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+/* A small label: mono, uppercase, spaced. Section eyebrows, column heads, step numbers. */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 450;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The one word a headline leans on: pixel face, in the accent. */
+@utility accent-word {
+  font-family: var(--font-pixel-face), var(--font-code), ui-monospace, monospace;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  color: var(--flag-text);
+}
+
+/* Film grain over a section. Put it on a positioned element; content sits above it. */
+@utility grain {
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* The safety net; components also branch on useReducedMotion() where the end state differs. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Skeletons wait 150ms, so a fast answer shows none at all (screens.md §2). */
+@utility appear-late {
+  animation: appear-late 1ms linear 150ms both;
+}
+
+@keyframes appear-late {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}

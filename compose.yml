@@ -1,0 +1,368 @@
+# Prospektor: the whole stack on one machine. Copy `.env.example` to `.env`, fill in the secrets, then
+#   docker compose up -d            # pulls the published images
+#   docker compose up -d --build    # builds them from this checkout
+#
+# One Python image runs as `migrate`, `api`, the three workers and `scheduler`; PROSPEKTOR_ROLE
+# picks which (deploy/docker/entrypoint.sh). Each service also runs alone, on another host or as its
+# own Dokploy application: its variables are in deploy/services/<service>.env.example.
+#
+# Routing: a reverse proxy sends `/api` to api:8220 and everything else to web:3220, on one host
+# (the session cookie is `__Host-`). Without one, the web app forwards /api itself: it is published
+# on 127.0.0.1:3220 for a proxy on this host (PROSPEKTOR_WEB_BIND=0.0.0.0 to expose it directly).
+#
+# Nothing has a default secret: a missing variable stops `docker compose` with a message naming it.
+# Local development adds compose.local.yml.
+
+name: prospektor
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+# Each service adds its own PROSPEKTOR_DATABASE_URL: it logs in as its database role.
+x-app-env: &app-env
+  PROSPEKTOR_ENV: ${PROSPEKTOR_ENV:-prod}
+  PROSPEKTOR_LOG_LEVEL: ${PROSPEKTOR_LOG_LEVEL:-INFO}
+  PROSPEKTOR_REDIS_URL: redis://:${PROSPEKTOR_REDIS_PASSWORD:?set PROSPEKTOR_REDIS_PASSWORD}@redis:6379/0
+  # Running tasks get this long after SIGTERM; it must stay below every stop_grace_period here.
+  PROSPEKTOR_WORKER_GRACE_S: ${PROSPEKTOR_WORKER_GRACE_S:-30}
+  # The connectors and integrations no organisation can use.
+  PROSPEKTOR_SOURCES_DISABLED: ${PROSPEKTOR_SOURCES_DISABLED:-foursquare_api,prospeo}
+  # Credits per unit; empty keeps the default of 1. A self-hosted instance can set them to 0.
+  PROSPEKTOR_CREDITS_PER_LEAD: ${PROSPEKTOR_CREDITS_PER_LEAD:-}
+  PROSPEKTOR_CREDITS_PER_SCORED_LEAD: ${PROSPEKTOR_CREDITS_PER_SCORED_LEAD:-}
+  PROSPEKTOR_CREDITS_PER_VERIFIED_EMAIL: ${PROSPEKTOR_CREDITS_PER_VERIFIED_EMAIL:-}
+  PROSPEKTOR_CREDITS_PER_FOUND_EMAIL: ${PROSPEKTOR_CREDITS_PER_FOUND_EMAIL:-}
+  PROSPEKTOR_CREDITS_PER_ENRICH: ${PROSPEKTOR_CREDITS_PER_ENRICH:-}
+  PROSPEKTOR_CREDITS_PER_DRAFT: ${PROSPEKTOR_CREDITS_PER_DRAFT:-}
+  PROSPEKTOR_CREDITS_PAID_CALLS: ${PROSPEKTOR_CREDITS_PAID_CALLS:-}
+
+x-db-urls:
+  api: &db-api postgresql+psycopg://prospektor_api:${PROSPEKTOR_DB_API_PASSWORD:?set PROSPEKTOR_DB_API_PASSWORD}@postgres:5432/prospektor
+  worker: &db-worker postgresql+psycopg://prospektor_worker:${PROSPEKTOR_DB_WORKER_PASSWORD:?set PROSPEKTOR_DB_WORKER_PASSWORD}@postgres:5432/prospektor
+  crawl: &db-crawl postgresql+psycopg://prospektor_crawl:${PROSPEKTOR_DB_CRAWL_PASSWORD:?set PROSPEKTOR_DB_CRAWL_PASSWORD}@postgres:5432/prospektor
+  admin: &db-admin postgresql+psycopg://prospektor_admin:${PROSPEKTOR_DB_ADMIN_PASSWORD:?set PROSPEKTOR_DB_ADMIN_PASSWORD}@postgres:5432/prospektor
+  superuser: &db-superuser postgresql+psycopg://prospektor:${PROSPEKTOR_POSTGRES_PASSWORD:?set PROSPEKTOR_POSTGRES_PASSWORD}@postgres:5432/prospektor
+
+# Services restate `networks`: some deploy tools add a network of their own and drop the merged one.
+x-python: &python
+  image: ghcr.io/rishabh21g/prospektor:${PROSPEKTOR_VERSION:-latest}
+  build:
+    context: .
+    dockerfile: deploy/docker/app.Dockerfile
+    args: { PROSPEKTOR_RELEASE: "${PROSPEKTOR_VERSION:-latest}" }
+  restart: unless-stopped
+  init: true
+  networks: [internal]
+  logging: *logging
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  # Creates the database roles that are missing (as the superuser), then migrates the schema (as
+  # prospektor_admin). Runs before every other Python service and stops the deploy if it fails.
+  migrate:
+    <<: *python
+    networks: [internal]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: migrate
+      PROSPEKTOR_DATABASE_URL: *db-admin
+      PROSPEKTOR_DB_BOOTSTRAP_URL: *db-superuser
+      PROSPEKTOR_DB_API_PASSWORD: ${PROSPEKTOR_DB_API_PASSWORD}
+      PROSPEKTOR_DB_WORKER_PASSWORD: ${PROSPEKTOR_DB_WORKER_PASSWORD}
+      PROSPEKTOR_DB_CRAWL_PASSWORD: ${PROSPEKTOR_DB_CRAWL_PASSWORD}
+      PROSPEKTOR_DB_ADMIN_PASSWORD: ${PROSPEKTOR_DB_ADMIN_PASSWORD}
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_MIGRATE_MEMORY:-256M}" } }
+
+  # The HTTP API under /api/v2. Health: GET /api/v2/health (alive) and /api/v2/ready (database and Redis).
+  api:
+    <<: *python
+    networks: [internal]
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: api
+      PROSPEKTOR_DATABASE_URL: *db-api
+      PROSPEKTOR_API_WORKERS: ${PROSPEKTOR_API_WORKERS:-1}
+      PROSPEKTOR_PUBLIC_ORIGIN: ${PROSPEKTOR_PUBLIC_ORIGIN:?set PROSPEKTOR_PUBLIC_ORIGIN to the site's https origin}
+      PROSPEKTOR_SECRET_KEY: ${PROSPEKTOR_SECRET_KEY:?set PROSPEKTOR_SECRET_KEY}
+      PROSPEKTOR_CREDENTIALS_KEYS: ${PROSPEKTOR_CREDENTIALS_KEYS:?set PROSPEKTOR_CREDENTIALS_KEYS}
+      # Only the proxy and `web` reach this container, both from a private Docker range.
+      PROSPEKTOR_TRUSTED_PROXIES: ${PROSPEKTOR_TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      PROSPEKTOR_FEATURES: ${PROSPEKTOR_FEATURES:-}
+      PROSPEKTOR_SIGNUP_MODE: ${PROSPEKTOR_SIGNUP_MODE:-open}
+      PROSPEKTOR_SIGNUP_CREDITS: ${PROSPEKTOR_SIGNUP_CREDITS:-500}
+      PROSPEKTOR_EMAIL_MODE: ${PROSPEKTOR_EMAIL_MODE:-off}
+      PROSPEKTOR_PLATFORM_ADMINS: ${PROSPEKTOR_PLATFORM_ADMINS:-}
+      PROSPEKTOR_HUBSPOT_CLIENT_ID: ${PROSPEKTOR_HUBSPOT_CLIENT_ID:-}
+      PROSPEKTOR_HUBSPOT_CLIENT_SECRET: ${PROSPEKTOR_HUBSPOT_CLIENT_SECRET:-}
+      PROSPEKTOR_APOLLO_CLIENT_ID: ${PROSPEKTOR_APOLLO_CLIENT_ID:-}
+      PROSPEKTOR_APOLLO_CLIENT_SECRET: ${PROSPEKTOR_APOLLO_CLIENT_SECRET:-}
+      PROSPEKTOR_APOLLO_AUTH_MODES: ${PROSPEKTOR_APOLLO_AUTH_MODES:-oauth}
+      PROSPEKTOR_APOLLO_SCOPES: ${PROSPEKTOR_APOLLO_SCOPES:-}
+      PROSPEKTOR_PHOTON_URL: ${PROSPEKTOR_PHOTON_URL:-}
+      # The platform's Google Places key: offered to every organisation without a key of its own.
+      PROSPEKTOR_GOOGLE_PLACES_API_KEY: ${PROSPEKTOR_GOOGLE_PLACES_API_KEY:-}
+      # Email drafts for a lead are written in the request.
+      PROSPEKTOR_AI_PROVIDER: ${PROSPEKTOR_AI_PROVIDER:-}
+      PROSPEKTOR_AI_MODEL: ${PROSPEKTOR_AI_MODEL:-}
+      PROSPEKTOR_AI_BASE_URL: ${PROSPEKTOR_AI_BASE_URL:-}
+      PROSPEKTOR_AI_EFFORT: ${PROSPEKTOR_AI_EFFORT:-}
+      PROSPEKTOR_AI_PRICES: ${PROSPEKTOR_AI_PRICES:-}
+      PROSPEKTOR_ANTHROPIC_API_KEY: ${PROSPEKTOR_ANTHROPIC_API_KEY:-}
+      PROSPEKTOR_OPENAI_API_KEY: ${PROSPEKTOR_OPENAI_API_KEY:-}
+    volumes: ["objects:/data/objects"]
+    expose: ["8220"]
+    stop_grace_period: 30s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_API_MEMORY:-512M}" } }
+
+  # The site, the dashboard and the docs. NEXT_PUBLIC_* and the /api forward are fixed at build time.
+  web:
+    image: ghcr.io/rishabh21g/prospektor-web:${PROSPEKTOR_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: deploy/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: "${PROSPEKTOR_PUBLIC_ORIGIN:-}"
+        NEXT_PUBLIC_HOSTED_URL: "${NEXT_PUBLIC_HOSTED_URL:-}"
+        PROSPEKTOR_API_INTERNAL_URL: http://api:8220
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PROSPEKTOR_API_INTERNAL_URL: http://api:8220
+      PROSPEKTOR_SESSION_COOKIE_NAME: ${PROSPEKTOR_SESSION_COOKIE_NAME:-__Host-pk_session}
+      PROSPEKTOR_MAP_TILES_URL: ${PROSPEKTOR_MAP_TILES_URL:-}
+      PROSPEKTOR_SUPPORT_EMAIL: ${PROSPEKTOR_SUPPORT_EMAIL:-}
+    ports: ["${PROSPEKTOR_WEB_BIND:-127.0.0.1}:${PROSPEKTOR_WEB_PORT:-3220}:3220"]
+    networks: [internal]
+    logging: *logging
+    depends_on:
+      api: { condition: service_healthy }
+    stop_grace_period: 15s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_WEB_MEMORY:-384M}" } }
+
+  worker-search:
+    <<: *python
+    networks: [internal]
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: worker-search
+      PROSPEKTOR_DATABASE_URL: *db-worker
+      PROSPEKTOR_WORKER_CONCURRENCY: ${PROSPEKTOR_SEARCH_CONCURRENCY:-4}
+      # A search that names a customer-key source (Google Places) opens the org's sealed key here.
+      PROSPEKTOR_CREDENTIALS_KEYS: ${PROSPEKTOR_CREDENTIALS_KEYS:?set PROSPEKTOR_CREDENTIALS_KEYS}
+      # The platform's Google Places key, used when an organisation has not stored its own.
+      PROSPEKTOR_GOOGLE_PLACES_API_KEY: ${PROSPEKTOR_GOOGLE_PLACES_API_KEY:-}
+      # Read here only to decide whether a search creates `website` tasks; `worker-enrich` makes the calls.
+      PROSPEKTOR_WEBSITE_SEARCH: ${PROSPEKTOR_WEBSITE_SEARCH:-}
+      PROSPEKTOR_SERPER_API_KEY: ${PROSPEKTOR_SERPER_API_KEY:-}
+      PROSPEKTOR_BRAVE_API_KEY: ${PROSPEKTOR_BRAVE_API_KEY:-}
+      PROSPEKTOR_BRAVE_STORAGE_RIGHTS: ${PROSPEKTOR_BRAVE_STORAGE_RIGHTS:-}
+      PROSPEKTOR_WEBSITE_SEARCH_MAX_PER_SEARCH: ${PROSPEKTOR_WEBSITE_SEARCH_MAX_PER_SEARCH:-100}
+    volumes: ["lake-cache:/cache"]
+    stop_grace_period: 60s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_WORKER_SEARCH_MEMORY:-768M}" } }
+
+  worker-crawl:
+    <<: *python
+    networks: [internal]
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: worker-crawl
+      PROSPEKTOR_DATABASE_URL: *db-crawl
+      PROSPEKTOR_CRAWL_CONCURRENCY: ${PROSPEKTOR_CRAWL_CONCURRENCY:-6}
+    stop_grace_period: 90s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_WORKER_CRAWL_MEMORY:-384M}" } }
+
+  # The MX check, email finding and verification, scoring and the website stage when their keys are
+  # set. On `sync` it builds export files and pushes to the customers' own tools.
+  worker-enrich:
+    <<: *python
+    networks: [internal]
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: worker-enrich
+      PROSPEKTOR_DATABASE_URL: *db-worker
+      PROSPEKTOR_WORKER_CONCURRENCY: ${PROSPEKTOR_ENRICH_CONCURRENCY:-6}
+      PROSPEKTOR_SYNC_CONCURRENCY: ${PROSPEKTOR_SYNC_CONCURRENCY:-2}
+      PROSPEKTOR_CREDENTIALS_KEYS: ${PROSPEKTOR_CREDENTIALS_KEYS:?set PROSPEKTOR_CREDENTIALS_KEYS}
+      PROSPEKTOR_PUBLIC_ORIGIN: ${PROSPEKTOR_PUBLIC_ORIGIN:?set PROSPEKTOR_PUBLIC_ORIGIN to the site's https origin}
+      # AI scoring, openers and ICP-from-website jobs.
+      PROSPEKTOR_AI_PROVIDER: ${PROSPEKTOR_AI_PROVIDER:-}
+      PROSPEKTOR_AI_MODEL: ${PROSPEKTOR_AI_MODEL:-}
+      PROSPEKTOR_AI_BASE_URL: ${PROSPEKTOR_AI_BASE_URL:-}
+      PROSPEKTOR_AI_EFFORT: ${PROSPEKTOR_AI_EFFORT:-}
+      PROSPEKTOR_AI_PRICES: ${PROSPEKTOR_AI_PRICES:-}
+      PROSPEKTOR_ANTHROPIC_API_KEY: ${PROSPEKTOR_ANTHROPIC_API_KEY:-}
+      PROSPEKTOR_OPENAI_API_KEY: ${PROSPEKTOR_OPENAI_API_KEY:-}
+      # Email finders and verifiers: `auto` uses every provider whose key is set.
+      PROSPEKTOR_EMAIL_FINDERS: ${PROSPEKTOR_EMAIL_FINDERS:-auto}
+      PROSPEKTOR_EMAIL_VERIFIERS: ${PROSPEKTOR_EMAIL_VERIFIERS:-auto}
+      PROSPEKTOR_ICYPEAS_API_KEY: ${PROSPEKTOR_ICYPEAS_API_KEY:-}
+      PROSPEKTOR_HUNTER_API_KEY: ${PROSPEKTOR_HUNTER_API_KEY:-}
+      PROSPEKTOR_PROSPEO_API_KEY: ${PROSPEKTOR_PROSPEO_API_KEY:-}
+      PROSPEKTOR_FINDYMAIL_API_KEY: ${PROSPEKTOR_FINDYMAIL_API_KEY:-}
+      PROSPEKTOR_ANYMAILFINDER_API_KEY: ${PROSPEKTOR_ANYMAILFINDER_API_KEY:-}
+      PROSPEKTOR_MILLIONVERIFIER_API_KEY: ${PROSPEKTOR_MILLIONVERIFIER_API_KEY:-}
+      MILLIONVERIFIER_API_KEY: ${MILLIONVERIFIER_API_KEY:-}
+      PROSPEKTOR_ZEROBOUNCE_API_KEY: ${PROSPEKTOR_ZEROBOUNCE_API_KEY:-}
+      PROSPEKTOR_NEVERBOUNCE_API_KEY: ${PROSPEKTOR_NEVERBOUNCE_API_KEY:-}
+      # The website stage: off unless the switch and a key are set.
+      PROSPEKTOR_WEBSITE_SEARCH: ${PROSPEKTOR_WEBSITE_SEARCH:-}
+      PROSPEKTOR_SERPER_API_KEY: ${PROSPEKTOR_SERPER_API_KEY:-}
+      PROSPEKTOR_BRAVE_API_KEY: ${PROSPEKTOR_BRAVE_API_KEY:-}
+      PROSPEKTOR_BRAVE_STORAGE_RIGHTS: ${PROSPEKTOR_BRAVE_STORAGE_RIGHTS:-}
+      PROSPEKTOR_HUBSPOT_CLIENT_ID: ${PROSPEKTOR_HUBSPOT_CLIENT_ID:-}
+      PROSPEKTOR_HUBSPOT_CLIENT_SECRET: ${PROSPEKTOR_HUBSPOT_CLIENT_SECRET:-}
+      PROSPEKTOR_APOLLO_CLIENT_ID: ${PROSPEKTOR_APOLLO_CLIENT_ID:-}
+      PROSPEKTOR_APOLLO_CLIENT_SECRET: ${PROSPEKTOR_APOLLO_CLIENT_SECRET:-}
+      PROSPEKTOR_APOLLO_AUTH_MODES: ${PROSPEKTOR_APOLLO_AUTH_MODES:-oauth}
+      PROSPEKTOR_APOLLO_SCOPES: ${PROSPEKTOR_APOLLO_SCOPES:-}
+      PROSPEKTOR_SYNC_RATE_HEADROOM: ${PROSPEKTOR_SYNC_RATE_HEADROOM:-0.8}
+    volumes: ["objects:/data/objects"]
+    stop_grace_period: 60s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_WORKER_ENRICH_MEMORY:-320M}" } }
+
+  # Sweeps, reconciliation, export expiry and the places-lake ingest. One replica: a second idles
+  # behind the leader lock.
+  scheduler:
+    <<: *python
+    networks: [internal]
+    environment:
+      <<: *app-env
+      PROSPEKTOR_ROLE: scheduler
+      PROSPEKTOR_DATABASE_URL: *db-admin
+      # Admin commands run here print reset and invite links on this origin.
+      PROSPEKTOR_PUBLIC_ORIGIN: ${PROSPEKTOR_PUBLIC_ORIGIN:?set PROSPEKTOR_PUBLIC_ORIGIN to the site's https origin}
+      PROSPEKTOR_SCHEDULED_CONCURRENCY: ${PROSPEKTOR_SCHEDULED_CONCURRENCY:-2}
+      # Bulk sources ingested whole into the places lake, and for which countries. Empty: none.
+      # An AllThePlaces build is a 2.6 GB download: raise PROSPEKTOR_SCHEDULER_MEMORY to 1024M first.
+      PROSPEKTOR_LAKE_SOURCES: ${PROSPEKTOR_LAKE_SOURCES:-}
+      PROSPEKTOR_LAKE_COUNTRIES: ${PROSPEKTOR_LAKE_COUNTRIES:-}
+      PROSPEKTOR_LAKE_MIN_FREE_GB: ${PROSPEKTOR_LAKE_MIN_FREE_GB:-10}
+      PROSPEKTOR_FOURSQUARE_OS_TOKEN: ${PROSPEKTOR_FOURSQUARE_OS_TOKEN:-}
+    volumes: ["objects:/data/objects", "lake-cache:/cache"]
+    stop_grace_period: 60s
+    deploy:
+      replicas: 1
+      resources: { limits: { memory: "${PROSPEKTOR_SCHEDULER_MEMORY:-320M}" } }
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    command: >-
+      postgres
+      -c shared_buffers=${PROSPEKTOR_POSTGRES_SHARED_BUFFERS:-192MB}
+      -c effective_cache_size=512MB -c work_mem=4MB
+      -c maintenance_work_mem=64MB -c max_connections=80 -c wal_compression=on
+    environment:
+      POSTGRES_USER: prospektor            # the superuser: `migrate`'s bootstrap step and `backup` only
+      POSTGRES_DB: prospektor
+      POSTGRES_PASSWORD: ${PROSPEKTOR_POSTGRES_PASSWORD:?set PROSPEKTOR_POSTGRES_PASSWORD}
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    networks: [internal]
+    logging: *logging
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      # Over TCP: during first initialisation the server listens on its socket only, and is not ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U prospektor -d prospektor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_POSTGRES_MEMORY:-768M}" } }
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${PROSPEKTOR_REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - ${PROSPEKTOR_REDIS_MAXMEMORY:-192mb}
+      - --maxmemory-policy
+      - noeviction               # a queue must fail loudly, never drop tasks
+    environment:
+      REDISCLI_AUTH: ${PROSPEKTOR_REDIS_PASSWORD}
+    volumes: ["redis-data:/data"]
+    networks: [internal]
+    logging: *logging
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_REDIS_MEMORY:-256M}" } }
+
+  # A dump at start if there is none, then one every night, kept PROSPEKTOR_BACKUP_KEEP_DAYS days on
+  # the `backups` volume. That volume is on this machine: set the PROSPEKTOR_BACKUP_S3_* variables
+  # for an encrypted off-site copy. `pk-backup drill` restores the newest dump into a scratch database.
+  backup:
+    image: ghcr.io/rishabh21g/prospektor-backup:${PROSPEKTOR_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: deploy/docker/backup.Dockerfile
+    restart: unless-stopped
+    init: true
+    user: postgres
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PGHOST: postgres
+      PGUSER: prospektor
+      PGDATABASE: prospektor
+      PGPASSWORD: ${PROSPEKTOR_POSTGRES_PASSWORD}
+      PROSPEKTOR_BACKUP_SCHEDULE: ${PROSPEKTOR_BACKUP_SCHEDULE:-02:00}      # UTC
+      PROSPEKTOR_BACKUP_KEEP_DAYS: ${PROSPEKTOR_BACKUP_KEEP_DAYS:-14}
+      PROSPEKTOR_BACKUP_HEARTBEAT_URL: ${PROSPEKTOR_BACKUP_HEARTBEAT_URL:-}
+      # The optional off-site copy: all six, or none.
+      PROSPEKTOR_BACKUP_S3_ENDPOINT_URL: ${PROSPEKTOR_BACKUP_S3_ENDPOINT_URL:-}
+      PROSPEKTOR_BACKUP_S3_BUCKET: ${PROSPEKTOR_BACKUP_S3_BUCKET:-}
+      PROSPEKTOR_BACKUP_S3_REGION: ${PROSPEKTOR_BACKUP_S3_REGION:-auto}
+      PROSPEKTOR_BACKUP_S3_ACCESS_KEY_ID: ${PROSPEKTOR_BACKUP_S3_ACCESS_KEY_ID:-}
+      PROSPEKTOR_BACKUP_S3_SECRET_ACCESS_KEY: ${PROSPEKTOR_BACKUP_S3_SECRET_ACCESS_KEY:-}
+      PROSPEKTOR_BACKUP_ENCRYPTION_KEY: ${PROSPEKTOR_BACKUP_ENCRYPTION_KEY:-}
+    volumes: ["backups:/backups"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    logging: *logging
+    stop_grace_period: 30s
+    deploy:
+      resources: { limits: { memory: "${PROSPEKTOR_BACKUP_MEMORY:-128M}" } }
+
+networks:
+  internal: {}
+
+volumes:
+  postgres-data: {}
+  redis-data: {}
+  lake-cache: {}
+  backups: {}
+  # Export files: `worker-enrich` writes them, `api` serves them and `scheduler` expires them.
+  objects: {}

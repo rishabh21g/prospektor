@@ -1,0 +1,13 @@
+# pip install pre-commit && pre-commit install
+# Lint only: the codebase is not formatted with `ruff format`, so the format hook is left out.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        files: ^(prospektor|tests)/
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks

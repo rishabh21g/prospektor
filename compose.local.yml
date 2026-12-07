@@ -1,0 +1,29 @@
+# Local development: publishes Postgres, Redis and the API on localhost, and serves the site over
+# plain HTTP. Never deploy this file.
+#
+#   cp .env.example .env      # fill in the secrets; PROSPEKTOR_PUBLIC_ORIGIN=http://localhost:3220
+#   docker compose -f compose.yml -f compose.local.yml up -d --build          # everything in containers
+#   docker compose -f compose.yml -f compose.local.yml up -d postgres redis   # code on the host
+#
+# Code on the host then uses the superuser login, plus PROSPEKTOR_DATABASE_ROLE for a service's role:
+#   PROSPEKTOR_DATABASE_URL=postgresql+psycopg://prospektor:<postgres password>@127.0.0.1:5492/prospektor
+#   PROSPEKTOR_REDIS_URL=redis://:<redis password>@127.0.0.1:6392/0
+# The same two serve the tests (they create and drop scratch databases):
+#   PROSPEKTOR_TEST_DATABASE_URL=postgresql+psycopg://prospektor:<postgres password>@127.0.0.1:5492/prospektor
+#   PROSPEKTOR_TEST_REDIS_URL=redis://:<redis password>@127.0.0.1:6392/1
+
+services:
+  postgres: { ports: ["127.0.0.1:5492:5432"] }
+  redis:    { ports: ["127.0.0.1:6392:6379"] }
+  backup: { profiles: [backup] }                 # not needed on a developer's machine
+  # Over plain HTTP the session cookie cannot be `Secure`; it is then named `pk_session` on both
+  # sides. The API allows that only with PROSPEKTOR_ENV=dev.
+  api:
+    ports: ["127.0.0.1:8221:8220"]
+    environment:
+      PROSPEKTOR_ENV: dev
+      PROSPEKTOR_COOKIE_SECURE: "false"
+      PROSPEKTOR_PUBLIC_ORIGIN: http://localhost:3220
+  web:
+    environment:
+      PROSPEKTOR_SESSION_COOKIE_NAME: pk_session

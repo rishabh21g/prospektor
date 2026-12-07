@@ -1,0 +1,18 @@
+{
+  "name": "prospektor",
+  "owner": {
+    "name": "rishabh21g"
+  },
+  "metadata": {
+    "description": "The Prospektor plugin: local-business lead discovery for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "prospektor",
+      "source": "./",
+      "description": "Find local-business leads by region and category: deduplicated businesses with website, phone and email, and where each value came from. Runs locally over MCP with no account.",
+      "category": "productivity",
+      "homepage": "https://github.com/rishabh21g/prospektor"
+    }
+  ]
+}

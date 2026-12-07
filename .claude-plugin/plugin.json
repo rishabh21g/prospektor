@@ -1,0 +1,17 @@
+{
+  "name": "prospektor",
+  "version": "0.1.0",
+  "description": "Find local-business leads by region and category: deduplicated businesses with website, phone and email, and where each value came from. Runs locally over MCP with no account.",
+  "author": {
+    "name": "rishabh21g"
+  },
+  "homepage": "https://github.com/rishabh21g/prospektor",
+  "repository": "https://github.com/rishabh21g/prospektor",
+  "keywords": [
+    "leads",
+    "local-business",
+    "prospecting",
+    "mcp",
+    "overture-maps"
+  ]
+}

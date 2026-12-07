@@ -1,0 +1,67 @@
+/* v1 styles: the live API-key dashboard. Deleted with app/(v1) at the v2 cut-over. */
+@import "tailwindcss";
+@import "../../styles/v1/theme.css";
+@import "../../styles/v1/tokens.css";
+@import "../../styles/v1/fonts.css";
+
+@source "../../app/(v1)";
+@source "../../components";
+@source "../../lib";
+
+@layer base {
+  html {
+    background: var(--background);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--strike);
+    color: var(--strike-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+}
+
+@layer utilities {
+  /* The one content container: nav, every section and the footer. */
+  .shell {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 72rem;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    .shell { padding-inline: 1.5rem; }
+  }
+
+  /* h2 and h3: Archivo's semi-condensed cut. */
+  .heading {
+    font-family: var(--font-display);
+    font-stretch: 84%;
+    letter-spacing: -0.012em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  /* The search radius: a dashed survey line that marches slowly. */
+  .radius-line {
+    stroke-dasharray: 5 5;
+    animation: radius-march 2.4s linear infinite;
+  }
+
+  @keyframes radius-march {
+    to { stroke-dashoffset: -20; }
+  }
+
+}

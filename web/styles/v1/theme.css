@@ -1,0 +1,89 @@
+/* Prospektor theme. Light on :root,
+   dark under .dark (the shadcn convention registry components assume).
+   Chart-paper neutrals with a faint blue cast; survey cobalt draws the
+   territory and one gold marks what was found. */
+
+:root {
+  --background: oklch(0.985 0.004 255);
+  --foreground: oklch(0.185 0.026 262);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.185 0.026 262);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.185 0.026 262);
+  --primary: oklch(0.47 0.17 262);
+  --primary-foreground: oklch(0.985 0.012 255);
+  /* The primary as small text: the same cobalt, lifted on dark so it stays readable. */
+  --primary-text: oklch(0.47 0.17 262);
+  --secondary: oklch(0.955 0.006 255);
+  --secondary-foreground: oklch(0.25 0.026 262);
+  --muted: oklch(0.955 0.006 255);
+  --muted-foreground: oklch(0.47 0.033 262);
+  --accent: oklch(0.93 0.035 258);
+  --accent-foreground: oklch(0.3 0.09 262);
+  --destructive: oklch(0.55 0.215 22);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.905 0.008 255);
+  --input: oklch(0.905 0.008 255);
+  --ring: oklch(0.47 0.17 262);
+  --chart-1: oklch(0.47 0.17 262);
+  --chart-2: oklch(0.62 0.15 230);
+  --chart-3: oklch(0.68 0.16 60);
+  --chart-4: oklch(0.58 0.2 320);
+  --chart-5: oklch(0.6 0.19 25);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.97 0.005 255);
+  --sidebar-foreground: oklch(0.185 0.026 262);
+  --sidebar-primary: oklch(0.47 0.17 262);
+  --sidebar-primary-foreground: oklch(0.985 0.012 255);
+  --sidebar-accent: oklch(0.93 0.008 255);
+  --sidebar-accent-foreground: oklch(0.185 0.026 262);
+  --sidebar-border: oklch(0.905 0.008 255);
+  --sidebar-ring: oklch(0.47 0.17 262);
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* The strike: gold for found businesses, constant across modes. */
+  --strike: oklch(0.83 0.16 84);
+  --strike-ink: oklch(0.27 0.06 75);
+  /* Open water on the illustrative map. */
+  --water: oklch(0.94 0.03 245);
+}
+
+.dark {
+  --background: oklch(0.15 0.022 262);
+  --foreground: oklch(0.985 0.004 255);
+  --card: oklch(0.195 0.024 262);
+  --card-foreground: oklch(0.985 0.004 255);
+  --popover: oklch(0.21 0.018 262);
+  --popover-foreground: oklch(0.985 0.004 255);
+  --primary: oklch(0.56 0.18 262);
+  --primary-foreground: oklch(0.985 0.012 255);
+  --primary-text: oklch(0.78 0.11 258);
+  --secondary: oklch(0.245 0.020 262);
+  --secondary-foreground: oklch(0.985 0.004 255);
+  --muted: oklch(0.245 0.020 262);
+  --muted-foreground: oklch(0.8 0.02 258);
+  --accent: oklch(0.3 0.07 262);
+  --accent-foreground: oklch(0.88 0.06 258);
+  --destructive: oklch(0.72 0.185 22);
+  --destructive-foreground: oklch(0.16 0.02 20);
+  --border: oklch(0.34 0.026 262);
+  --input: oklch(0.36 0.026 262);
+  --ring: oklch(0.56 0.18 262);
+  --chart-1: oklch(0.56 0.18 262);
+  --chart-2: oklch(0.75 0.13 230);
+  --chart-3: oklch(0.8 0.15 75);
+  --chart-4: oklch(0.72 0.18 320);
+  --chart-5: oklch(0.72 0.17 25);
+  --sidebar: oklch(0.185 0.024 262);
+  --sidebar-foreground: oklch(0.985 0.004 255);
+  --sidebar-primary: oklch(0.56 0.18 262);
+  --sidebar-primary-foreground: oklch(0.985 0.012 255);
+  --sidebar-accent: oklch(0.27 0.022 262);
+  --sidebar-accent-foreground: oklch(0.985 0.004 255);
+  --sidebar-border: oklch(0.34 0.026 262);
+  --sidebar-ring: oklch(0.56 0.18 262);
+  --strike: oklch(0.83 0.16 84);
+  --strike-ink: oklch(0.27 0.06 75);
+  --water: oklch(0.2 0.045 255);
+}

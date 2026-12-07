@@ -1,0 +1,5 @@
+/* Self-hosted variable fonts (OFL), so neither the panel nor the site calls a font CDN. */
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/geist-mono";
+/* Archivo with its width axis: the semi-condensed cut sets headings like a map-sheet title. */
+@import "@fontsource-variable/archivo/wdth.css";

@@ -1,0 +1,222 @@
+/* v1 token layer, kept unchanged for app/(v1) until the v2 cut-over.
+   Import order: tailwindcss, theme.css, this file, fonts.css. */
+
+/* The theme is driven by a .dark class on <html>, not prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* The shared semantic names. Components address these, not the raw theme. */
+  --color-surface-0: var(--background);
+  --color-surface-1: var(--sidebar);
+  --color-surface-2: var(--secondary);
+  --color-surface-3: color-mix(in oklch, var(--secondary) 86%, var(--foreground) 14%);
+  --color-line: var(--border);
+  --color-line-soft: color-mix(in oklch, var(--border) 72%, var(--background));
+  --color-text-0: var(--foreground);
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-strike: var(--strike);
+  --color-strike-ink: var(--strike-ink);
+  --color-water: var(--water);
+  --color-success: var(--primitive-success);
+  --color-warning: var(--primitive-warning);
+
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+
+  /* Magic UI shiny text. */
+  --animate-shiny-text: shiny-text 8s infinite;
+
+  @keyframes shiny-text {
+    0%, 90%, 100% { background-position: calc(-100% - var(--shiny-width)) 0; }
+    30%, 60% { background-position: calc(100% + var(--shiny-width)) 0; }
+  }
+
+  /* Magic UI ripple. */
+  --animate-ripple: ripple var(--duration, 2s) ease calc(var(--i, 0) * 0.2s) infinite;
+
+  @keyframes ripple {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(0.9); }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-100% - var(--gap))); }
+  }
+  @keyframes marquee-vertical {
+    from { transform: translateY(0); }
+    to { transform: translateY(calc(-100% - var(--gap))); }
+  }
+}
+
+/* Wensity's primitive layer, written by hand and pointed at the theme. The
+   registry CLI would write its own palette here; we do not run `wensity init`. */
+:root, .dark {
+  --surface-muted: var(--muted);
+  --border-strong: color-mix(in oklch, var(--border) 78%, var(--foreground));
+
+  --primitive-radius-control: var(--radius);
+  --primitive-radius-control-sm: calc(var(--radius) - 2px);
+  --primitive-radius-surface: calc(var(--radius) + 2px);
+  --primitive-radius-item: calc(var(--radius) - 2px);
+
+  --primitive-font-display: var(--font-display);
+  --primitive-font-mono: var(--font-mono);
+
+  --primitive-control-height-sm: 2rem;
+  --primitive-control-height-md: 2.25rem;
+  --primitive-control-height-lg: 2.5rem;
+
+  --primitive-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --primitive-z-popover: 130;
+  --primitive-z-overlay: 120;
+
+  --primitive-success: oklch(0.66 0.16 150);
+  --primitive-warning: oklch(0.76 0.15 80);
+  --primitive-info: var(--chart-2);
+  --primitive-success-border: color-mix(in oklch, var(--primitive-success) 40%, transparent);
+  --primitive-success-surface: color-mix(in oklch, var(--primitive-success) 12%, transparent);
+  --primitive-warning-border: color-mix(in oklch, var(--primitive-warning) 40%, transparent);
+  --primitive-warning-surface: color-mix(in oklch, var(--primitive-warning) 12%, transparent);
+  --primitive-info-border: color-mix(in oklch, var(--primitive-info) 40%, transparent);
+  --primitive-info-surface: color-mix(in oklch, var(--primitive-info) 12%, transparent);
+  --primitive-border-subtle: var(--border);
+  --primitive-z-toast: 140;
+  --primitive-chart-1: var(--chart-1);
+  --primitive-chart-2: var(--chart-2);
+  --primitive-chart-3: var(--chart-3);
+  --primitive-chart-4: var(--chart-4);
+  --primitive-chart-5: var(--chart-5);
+  --primitive-chart-6: var(--muted-foreground);
+
+  --primitive-text-secondary: var(--text-1);
+  --primitive-text-hint: var(--text-2);
+  --primitive-text-placeholder: color-mix(in oklch, var(--muted-foreground) 62%, var(--background));
+  --primitive-ring: var(--ring);
+
+  --primitive-surface-overlay: var(--popover);
+  --primitive-surface-elevated: color-mix(in oklch, var(--popover) 96%, var(--foreground));
+  --primitive-surface-hover: color-mix(in oklch, var(--foreground) 7%, transparent);
+  --primitive-surface-active: color-mix(in oklch, var(--foreground) 12%, transparent);
+  --primitive-surface-selected: color-mix(in oklch, var(--foreground) 9%, transparent);
+
+  --primitive-control-solid: var(--foreground);
+  --primitive-control-solid-hover: color-mix(in oklch, var(--foreground) 88%, var(--background));
+  --primitive-control-solid-active: color-mix(in oklch, var(--foreground) 80%, var(--background));
+  --primitive-control-solid-foreground: var(--background);
+
+  --primitive-destructive: var(--destructive);
+  --primitive-destructive-hover: color-mix(in oklch, var(--destructive) 86%, black);
+  --primitive-destructive-active: color-mix(in oklch, var(--destructive) 74%, black);
+  --primitive-destructive-foreground: var(--destructive-foreground);
+  --primitive-destructive-surface: color-mix(in oklch, var(--destructive) 12%, transparent);
+  --primitive-destructive-border: color-mix(in oklch, var(--destructive) 48%, transparent);
+}
+
+:root {
+  --text-1: var(--muted-foreground);
+  --text-2: color-mix(in oklch, var(--muted-foreground) 66%, var(--background));
+  --primitive-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.08);
+  --primitive-shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.06), 0 18px 48px -24px rgba(0, 0, 0, 0.35);
+  --primitive-shadow-modal: 0 2px 4px rgba(0, 0, 0, 0.08), 0 32px 80px -32px rgba(0, 0, 0, 0.42);
+  --primitive-backdrop: color-mix(in oklch, var(--foreground) 22%, transparent);
+}
+
+.dark {
+  --text-1: var(--muted-foreground);
+  --text-2: color-mix(in oklch, var(--muted-foreground) 74%, var(--background));
+  --primitive-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --primitive-shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.4), 0 20px 56px -28px rgba(0, 0, 0, 0.72);
+  --primitive-shadow-modal: 0 2px 4px rgba(0, 0, 0, 0.5), 0 36px 88px -36px rgba(0, 0, 0, 0.8);
+  --primitive-backdrop: color-mix(in oklch, black 58%, transparent);
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+
+  * { border-color: var(--border); }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 99px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* Readouts (coordinates, counts, CSV values) must not jitter. */
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Looping decoration would flicker at that duration, so it stops instead. */
+  .animate-marquee, .animate-marquee-vertical, .animate-ripple, .animate-shiny-text, .animate-ping, .radius-line {
+    animation: none !important;
+  }
+}
+
+/* Magic UI's theme toggler animates the root snapshot itself. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

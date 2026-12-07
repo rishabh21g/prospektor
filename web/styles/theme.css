@@ -1,0 +1,39 @@
+/* The variables registry components read (shadcn names), pointed at Prospektor's
+   palette in tokens.css (docs/09-dashboard/design-direction.md §3.3).
+   The shadcn CLI rewrites this file on every add: back it up first and restore it. */
+
+:root, .dark {
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper-raised);
+  --card-foreground: var(--ink);
+  --popover: var(--paper-raised);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--paper-sunk);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-sunk);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--paper-sunk);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--paper);
+  --border: var(--line);
+  --input: var(--line-control);
+  --ring: var(--ink);
+  --chart-1: var(--ink);
+  --chart-2: var(--flag);
+  --chart-3: var(--ink-3);
+  --chart-4: var(--verified);
+  --chart-5: var(--caution);
+  --radius: 0.5rem;
+  --sidebar: var(--paper-sunk);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: var(--paper);
+  --sidebar-accent: var(--paper-sunk);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ink);
+}

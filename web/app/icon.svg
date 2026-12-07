@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- The v2 mark on paper: a P whose bowl is the search radius and whose stem is the surveyor's stake,
+       with the place at its centre and one found business in flag magenta. -->
+  <style>
+    .paper { fill: #fdfcfb; stroke: #d5d3cf; }
+    .ink { stroke: #181612; }
+    .place { fill: #181612; }
+    .found { fill: #e01b87; stroke: #fdfcfb; }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #0f0e0c; stroke: #3a3835; }
+      .ink { stroke: #f1f0ed; }
+      .place { fill: #f1f0ed; }
+      .found { fill: #f85da5; stroke: #0f0e0c; }
+    }
+  </style>
+  <rect class="paper" x="0.5" y="0.5" width="31" height="31" rx="7.5"/>
+  <g transform="translate(2.05 2.8) scale(1.1)">
+    <path class="ink" d="M6.1 2v20" stroke-width="2.4"/>
+    <circle class="ink" cx="12.6" cy="9.6" r="6.5" stroke-width="2.4"/>
+    <circle class="place" cx="12.6" cy="9.6" r="1.7"/>
+    <circle class="found" cx="17.2" cy="5" r="3.3" stroke-width="1.6"/>
+  </g>
+</svg>

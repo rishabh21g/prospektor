@@ -1,0 +1,283 @@
+/* The landing page only. It is a fixed-colour page: each section picks pine, sheet or cream and
+   re-points the semantic tokens at it, so shared components (wordmark, tabs, terminal card) follow
+   the section rather than the visitor's theme. */
+
+html:has(.lp) {
+  scroll-behavior: auto;
+}
+
+/* In the components layer, so a utility class on the same element wins. */
+@layer components {
+  .lp {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  /* ── Tones ── */
+
+  .lp-tone-pine {
+    --paper: var(--pine);
+    --paper-sunk: var(--pine-deep);
+    --paper-raised: var(--pine-raised);
+    --ink: var(--cream);
+    --ink-2: color-mix(in oklab, var(--cream) 78%, var(--pine));
+    --ink-3: color-mix(in oklab, var(--cream) 60%, var(--pine));
+    --line: color-mix(in oklab, var(--cream) 10%, var(--pine));
+    --line-strong: color-mix(in oklab, var(--cream) 18%, var(--pine));
+    --line-control: color-mix(in oklab, var(--cream) 42%, var(--pine));
+    --flag: var(--coral);
+    --flag-text: var(--coral);
+    --flag-wash: color-mix(in oklab, var(--coral) 16%, var(--pine));
+    --lp-accent: var(--coral);
+    color-scheme: dark;
+  }
+
+  .lp-tone-sheet,
+  .lp-tone-cream {
+    --paper-sunk: #efe8da;
+    --paper-raised: var(--sheet-raised);
+    --ink: var(--pine);
+    --ink-2: color-mix(in oklab, var(--pine) 78%, var(--sheet));
+    --ink-3: color-mix(in oklab, var(--pine) 64%, var(--sheet));
+    --line: color-mix(in oklab, var(--pine) 11%, var(--sheet));
+    --line-strong: color-mix(in oklab, var(--pine) 20%, var(--sheet));
+    --line-control: color-mix(in oklab, var(--pine) 48%, var(--sheet));
+    --flag: var(--flame);
+    --flag-text: var(--flame-text);
+    --flag-wash: color-mix(in oklab, var(--flame) 12%, var(--sheet));
+    --lp-accent: var(--flame);
+    color-scheme: light;
+  }
+
+  .lp-tone-sheet {
+    --paper: var(--sheet);
+  }
+
+  /* flame-text sits just under 4.5:1 on cream, so small accent text there is a step darker. */
+  .lp-tone-cream {
+    --paper: var(--cream);
+    --line: color-mix(in oklab, var(--pine) 14%, var(--cream));
+    --line-strong: color-mix(in oklab, var(--pine) 24%, var(--cream));
+    --flag-text: color-mix(in oklab, var(--flame-text) 85%, var(--pine));
+  }
+
+  /* The derived names are resolved where they are declared, so each tone declares them again. */
+  .lp-tone-pine,
+  .lp-tone-sheet,
+  .lp-tone-cream {
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-raised);
+    --card-foreground: var(--ink);
+    --muted: var(--paper-sunk);
+    --muted-foreground: var(--ink-2);
+    --primary: var(--ink);
+    --border: var(--line);
+    --input: var(--line-control);
+    --ring: var(--ink);
+    --primitive-ring: var(--ink);
+    --primitive-border-subtle: var(--line);
+    --primitive-text-secondary: var(--ink-2);
+    --primitive-surface-hover: color-mix(in oklch, var(--ink) 6%, transparent);
+    --primitive-surface-selected: color-mix(in oklch, var(--ink) 8%, transparent);
+    --primitive-surface-elevated: var(--paper-raised);
+    --primitive-surface-active: color-mix(in oklch, var(--ink) 10%, transparent);
+    --border-strong: var(--line-strong);
+    --primitive-control-solid: var(--ink);
+    --primitive-control-solid-hover: color-mix(in oklch, var(--ink) 88%, var(--paper));
+    --primitive-control-solid-active: color-mix(in oklch, var(--ink) 78%, var(--paper));
+    --primitive-control-solid-foreground: var(--paper);
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+
+  /* ── Rhythm: 72 / 96 / 112px, a 1080px column ── */
+
+  .lp-section {
+    padding: 72px 24px;
+    scroll-margin-top: 112px;
+  }
+
+  @media (min-width: 810px) {
+    .lp-section { padding-block: 96px; }
+  }
+
+  @media (min-width: 1200px) {
+    .lp-section { padding: 112px 40px; }
+  }
+
+  .lp-container {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+
+  /* ── Type ── */
+
+  .lp-hero-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.75rem, 8.4vw, 5.25rem);
+    line-height: 1;
+    font-weight: 500;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+
+  .lp-headline {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 5.6vw, 3.75rem);
+    line-height: 1.04;
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  /* The one accent phrase per headline, in Geist Pixel. */
+  .lp-accent {
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    color: var(--lp-accent);
+  }
+
+  .lp-body {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    color: color-mix(in oklab, var(--ink) 72%, var(--paper));
+    text-wrap: pretty;
+  }
+
+  .lp-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--flag-text);
+  }
+
+  /* The bars over the page change tone with the section under them. */
+  .lp-bar {
+    transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+  }
+
+  /* A flame bar for wensity's progress inside the mocks. */
+  .lp-flame-bar {
+    --primitive-control-solid: var(--flag);
+  }
+
+  /* ── Hero: drifting records behind a still map ── */
+
+  .lp-hero {
+    min-height: max(640px, min(100svh, 940px));
+  }
+
+  .lp-records {
+    mask-image: radial-gradient(ellipse 55% 50% at 40% 45%, rgb(0 0 0 / 0.15), black 80%);
+  }
+
+  .lp-records-track {
+    animation: lp-drift 90s linear infinite;
+  }
+
+  .lp-records[data-paused='true'] .lp-records-track {
+    animation-play-state: paused;
+  }
+
+
+  @media (prefers-reduced-motion: reduce) {
+    .lp-records-track { animation: none; }
+  }
+
+  /* ── How it works: lines draw once in view ── */
+
+  .lp-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 900ms var(--ease-out);
+  }
+
+  [data-drawn='true'] .lp-draw {
+    stroke-dashoffset: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lp-draw { stroke-dashoffset: 0; transition: none; }
+  }
+
+  /* ── Product mocks ── */
+
+  .lp-card {
+    border-radius: 12px;
+    background: var(--paper-raised);
+  }
+
+  .lp-tone-pine .lp-card {
+    border: 1px solid color-mix(in oklab, var(--cream) 10%, transparent);
+  }
+
+  :is(.lp-tone-sheet, .lp-tone-cream) .lp-card {
+    box-shadow: var(--float-1);
+  }
+
+  /* The row a mock points at: a 2px flame edge and a faint flame tint. */
+  .lp-row-active {
+    outline: 2px solid var(--flag);
+    outline-offset: -2px;
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--flag) 7%, transparent);
+  }
+
+  /* A code chip: mono on a faint tinted rounded rect. */
+  .lp-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 4px;
+    padding: 0.125rem 0.375rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    background: color-mix(in oklab, var(--ink) 7%, transparent);
+    color: var(--ink);
+  }
+
+  /* A nav over pine sits on pine-deep, a step darker than the section. */
+  .lp-nav-dark {
+    background-color: var(--pine-deep);
+  }
+
+  /* ── Closing glow: still, drawn with gradients ── */
+
+  /* A wide flame-to-coral glow that fades into pine at the edges and the foot. */
+  .lp-glow {
+    background:
+      linear-gradient(to right, var(--pine) 0%, transparent 30%),
+      radial-gradient(70% 90% at 75% 45%, var(--coral) 0%, var(--flame) 40%, transparent 78%),
+      radial-gradient(55% 80% at 35% 70%, color-mix(in oklab, var(--flame) 80%, transparent) 0%, transparent 70%);
+    filter: blur(24px);
+    mask-image: linear-gradient(to bottom, transparent 0%, black 35%, black 55%, transparent 100%);
+  }
+}
+
+@keyframes lp-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+
+/* Magic UI's marquee asks for an `animate-marquee` class; it is defined here so theme.css stays as it is. */
+@layer components {
+  .lp .animate-marquee {
+    animation: lp-marquee var(--duration) linear infinite;
+  }
+}
+
+@keyframes lp-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100% - var(--gap))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp .animate-marquee { animation: none !important; }
+}
