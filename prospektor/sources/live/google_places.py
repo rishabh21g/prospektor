@@ -36,7 +36,7 @@ from prospektor.sources.spec import (
     SourceSpec,
 )
 from prospektor.taxonomy.mapping import load_mapping
-from prospektor.taxonomy.tree import load
+from prospektor.taxonomy.tree import Taxonomy, load
 
 URL = "https://places.googleapis.com/v1/places:searchText"
 KEY_ENV = "PROSPEKTOR_GOOGLE_PLACES_API_KEY"  # GOOGLE_PLACES_API_KEY and GOOGLE_MAPS_API_KEY are read too
@@ -57,6 +57,8 @@ TILE_CAP = PAGE_SIZE * MAX_PAGES  # a rectangle that returns this many is assume
 MIN_TILE_SIDE_M = 200.0  # ESTIMATE
 MAX_DEPTH = 8  # ESTIMATE
 USD_PER_HARVEST_CALL = Decimal("0.035")
+# Each pass is a paid sweep of the whole region: a broad word keeps its most general few.
+MAX_PASSES = 3
 # A probe that runs long yields an empty page with a token this often, so a restart loses little.
 PROBE_CHECKPOINT = 10
 _TOKEN_VERSION = 1
@@ -177,18 +179,46 @@ def request_body(asked: Asked, tile: Tile, cursor: str | None) -> dict[str, Any]
     return body
 
 
-def passes(category_ids: list[str]) -> list[Asked]:
-    """One pass per canonical category: its label as the text, and Google's own type when the mapping has one."""
-    taxonomy, entries = load(), load_mapping(SOURCE).entries()
+def _exact_types() -> dict[str, str]:
+    """canonical id -> Google's own type, where the mapping says they are the same."""
     exact: dict[str, str] = {}
-    for google_type, mapped in sorted(entries.items()):
+    for google_type, mapped in sorted(load_mapping(SOURCE).entries().items()):
         if mapped.relation == "exact":
             exact.setdefault(mapped.canonical_id, google_type)
-    asked = []
-    for category_id in dict.fromkeys(category_ids):
-        label = taxonomy.get(category_id).label if category_id in taxonomy else category_id.replace("_", " ")
-        asked.append(Asked(category_id=category_id, text=label.lower(), included_type=exact.get(category_id)))
-    return asked
+    return exact
+
+
+def _broadest(category_ids: list[str], taxonomy: Taxonomy, exact: dict[str, str]) -> list[str]:
+    """The ids without an ancestor also asked, since a pass for the parent finds them; an id with a
+    Google type of its own stays, as its pass is filtered by that type."""
+    asked = set(category_ids)
+
+    def covered(c: str) -> bool:
+        return c in taxonomy and c not in exact and bool(asked & set(taxonomy.path(c)[:-1]))
+
+    return [c for c in dict.fromkeys(category_ids) if not covered(c)]
+
+
+def passes(category_ids: list[str], limit: int | None = None) -> list[Asked]:
+    """A pass per canonical category, at most `limit` (default `MAX_PASSES`): its label as the text,
+    and Google's own type when the mapping has one.
+
+    A broad word resolves to many categories; the passes kept are those Google can filter by type,
+    then the most general ones (more descendants, nearer the root, shorter label).
+    """
+    taxonomy, exact = load(), _exact_types()
+
+    def label(category_id: str) -> str:
+        return taxonomy.get(category_id).label if category_id in taxonomy else category_id.replace("_", " ")
+
+    def generality(category_id: str) -> tuple:
+        known = category_id in taxonomy
+        below = len(taxonomy.expand([category_id])) if known else 1
+        return (category_id not in exact, -below, taxonomy.depth(category_id) if known else 99, len(label(category_id)), category_id)
+
+    wanted = _broadest(category_ids, taxonomy, exact)
+    kept = set(sorted(wanted, key=generality)[: limit or MAX_PASSES])
+    return [Asked(category_id=c, text=label(c).lower(), included_type=exact.get(c)) for c in wanted if c in kept]
 
 
 class GooglePlacesConnector:
@@ -286,12 +316,16 @@ class GooglePlacesConnector:
 
         The request range also counts the probe, which asks about as many pages again.
         """
-        pages = max(1, math.ceil((query.expected_places or 0) / PAGE_SIZE)) * max(1, len(query.category_ids))
+        asked, wanted = passes(query.category_ids), _broadest(query.category_ids, load(), _exact_types())
+        pages = max(1, math.ceil((query.expected_places or 0) / PAGE_SIZE)) * max(1, len(asked))
+        cut = len(asked) < len(wanted)
         return CostEstimate(
             requests_min=2 * pages,
             requests_max=6 * pages,
             usd_min=USD_PER_HARVEST_CALL * pages,
             usd_max=USD_PER_HARVEST_CALL * pages * 3,
+            note=f"Google Places asks about {len(asked)} of {len(wanted)} categories: "
+            + ", ".join(a.text for a in asked) + "." if cut else None,
         )
 
     async def search(

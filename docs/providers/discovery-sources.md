@@ -115,6 +115,13 @@ One request returns at most 60 places, so Prospektor first probes the area with 
 and splits it into rectangles small enough to return everything, then fetches the full fields only
 for those. The code prices a full request at 0.035 USD.
 
+Each category the search resolves to is one pass over the whole area, so a broad word would multiply
+the bill: "cleaning" resolves to eleven categories. A category whose parent is also asked for gets no
+pass of its own, unless Google has a type for exactly that category (`roofing` keeps its pass under
+`ceiling_and_roofing_repair_and_service`, filtered to `roofing_contractor`). Of the rest, a search
+runs at most three passes: the categories Google can filter by type first, then the most general.
+The estimate counts those passes and names them when some were left out.
+
 To switch Google Places off for every organisation, add `google_places` to
 `PROSPEKTOR_SOURCES_DISABLED`.
 
