@@ -39,6 +39,8 @@ describe('the cost sentence', () => {
   it('splits out paid options', () => {
     const line = costLine({ ...base, estimate: estimate({ cost: { unit: 2, max: 100, breakdown: [{ metric: 'lead', unit_cost: 1 }, { metric: 'verified_email', unit_cost: 1 }] } }) })
     expect(line.lines[1]).toBe('You asked for up to 50, so this uses at most 50 for the list, plus up to 50 for email checks, of your 500 credits.')
+    const finding = costLine({ ...base, estimate: estimate({ cost: { unit: 3, max: 150, breakdown: [{ metric: 'lead', unit_cost: 1 }, { metric: 'verified_email', unit_cost: 1 }, { metric: 'found_email', unit_cost: 1 }] } }) })
+    expect(finding.lines[1]).toContain('plus up to 100 for email checks and finding emails')
   })
 
   it('offers a search that fits instead of refusing', () => {

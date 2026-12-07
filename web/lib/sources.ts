@@ -1,5 +1,6 @@
 /* What the Data sources screen works out from a source (screens.md §12). Pure. */
 
+import { DEFAULT_LIMIT, ENRICHERS } from '@/lib/search-draft'
 import type { Source, SourceCaps, SourcePurgeState } from '@/lib/types/sources'
 
 /** The public page that credits the open datasets (compliance.md N7). */
@@ -80,6 +81,16 @@ export const PLACES_PER_CALL = 20
 
 /** The sources a search may name beside the open data: on the organisation's key, and not switched off for the platform. */
 export const searchSources = (sources: Source[] | undefined) => (sources ?? []).filter((source) => source.available && source.credential_scope === 'org' && source.name === GOOGLE_PLACES)
+
+/** The enrichers a search may name on the organisation's own key (Apollo, Prospeo), in waterfall order. */
+export const enricherSources = (sources: Source[] | undefined) =>
+  ENRICHERS.flatMap((name) => (sources ?? []).filter((source) => source.name === name && source.available && source.credential_scope === 'org'))
+
+/** An enricher may make two requests a lead (company, then one person); with no cap of the organisation's, the search sends one. */
+export function enricherBudgets(enrichers: Source[], limit: number | null): Record<string, number> {
+  const most = 2 * (limit ?? DEFAULT_LIMIT)
+  return Object.fromEntries(enrichers.filter((source) => !hasSearchCap(source)).map((source) => [source.name, most]))
+}
 
 /** Accepted, keyed, working and switched on: a search may name it. */
 export const readyForSearch = (source: Source) => source.available && stateOf(source) === 'on'

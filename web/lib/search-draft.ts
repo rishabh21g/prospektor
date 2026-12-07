@@ -9,6 +9,8 @@ export const DEFAULT_LIMIT = 50
 export const LIMIT_CHOICES = [50, 200, 1000] as const
 export const MAX_CATEGORIES = 5
 const GOOGLE = 'google_places'
+/** Enrichers on the organisation's own key, in the order the waterfall asks them. */
+export const ENRICHERS = ['apollo', 'prospeo']
 
 export interface SearchDraft {
   /** Canonical category ids, at most five. */
@@ -28,6 +30,10 @@ export interface SearchDraft {
   includePersonal: boolean
   verify: boolean
   onlyVerified: boolean
+  /** Ask the platform's paid email finders for a lead the crawl left without an address. */
+  findEmails: boolean
+  /** Enrichers on the organisation's own key (Apollo, Prospeo) this search names. Never on by default. */
+  enrichers: string[]
   /** Null leaves the API's default. */
   minConfidence: number | null
   /** Also ask Google Places, on the organisation's own key. Never on by default (screens.md §6.4). */
@@ -44,7 +50,7 @@ export interface SearchDraft {
 
 export const EMPTY_DRAFT: SearchDraft = {
   categories: [], place: '', lat: null, lng: null, moved: false, radiusKm: DEFAULT_RADIUS_KM, wholeArea: false,
-  limit: DEFAULT_LIMIT, crawl: true, includePersonal: false, verify: false, onlyVerified: false, minConfidence: null,
+  limit: DEFAULT_LIMIT, crawl: true, includePersonal: false, verify: false, onlyVerified: false, findEmails: false, enrichers: [], minConfidence: null,
   google: false, googleCalls: null, icp: '', offer: '', tone: '',
 }
 
@@ -86,6 +92,9 @@ export function draftFromQuery(query: Reader, defaults: Partial<SearchDraft> = {
   if (query.get('personal') === '1') draft.includePersonal = true
   if (query.get('verify') === '1') draft.verify = true
   if (query.get('only') === '1') draft.onlyVerified = draft.verify = true
+  if (query.get('find') === '1') draft.findEmails = true
+  const enrichers = (query.get('e') ?? '').split(',').map((name) => name.trim()).filter((name) => ENRICHERS.includes(name))
+  if (enrichers.length) draft.enrichers = [...new Set(enrichers)]
   const confidence = finite(query.get('conf'))
   if (confidence !== null && confidence >= 0 && confidence <= 1) draft.minConfidence = confidence
   if (query.get('g') === '1') draft.google = true
@@ -115,6 +124,8 @@ export function draftToQuery(draft: SearchDraft): URLSearchParams {
   if (draft.includePersonal) out.set('personal', '1')
   if (draft.onlyVerified) out.set('only', '1')
   else if (draft.verify) out.set('verify', '1')
+  if (draft.findEmails) out.set('find', '1')
+  if (draft.enrichers.length) out.set('e', draft.enrichers.join(','))
   if (draft.minConfidence !== null) out.set('conf', String(draft.minConfidence))
   if (draft.google) out.set('g', '1')
   if (draft.google && draft.googleCalls !== null) out.set('gcalls', String(draft.googleCalls))
@@ -126,8 +137,9 @@ export const hasWhat = (draft: SearchDraft) => draft.categories.length > 0
 export const hasWhere = (draft: SearchDraft) => draft.place !== '' && draft.lat !== null && draft.lng !== null
 export const isComplete = (draft: SearchDraft) => hasWhat(draft) && hasWhere(draft)
 
-/** The body of POST /searches and /searches/estimate; null until what and where are both set. */
-export function draftToRequest(draft: SearchDraft): SearchRequest | null {
+/** The body of POST /searches and /searches/estimate; null until what and where are both set.
+    `budgets` caps the requests of a named source when the organisation sets no cap of its own. */
+export function draftToRequest(draft: SearchDraft, budgets: Record<string, number> = {}): SearchRequest | null {
   if (!isComplete(draft)) return null
   const request: SearchRequest = {
     categories: draft.categories,
@@ -138,14 +150,17 @@ export function draftToRequest(draft: SearchDraft): SearchRequest | null {
     include_personal: draft.includePersonal,
     verify: draft.verify || draft.onlyVerified,
     only_verified: draft.onlyVerified,
+    find_emails: draft.findEmails,
   }
   if (draft.minConfidence !== null) request.min_confidence = draft.minConfidence
   for (const [field] of PITCH) if (draft[field].trim()) request[field] = draft[field].trim()
   // A source on the organisation's key runs only when the search names it; the open data is read either way.
-  if (draft.google) {
-    request.sources = [GOOGLE]
-    if (draft.googleCalls !== null) request.source_budgets = { [GOOGLE]: { max_calls: draft.googleCalls } }
-  }
+  const named = [...(draft.google ? [GOOGLE] : []), ...draft.enrichers]
+  const caps: Record<string, number> = { ...budgets }
+  if (draft.google && draft.googleCalls !== null) caps[GOOGLE] = draft.googleCalls
+  if (named.length) request.sources = named
+  const capped = named.filter((name) => caps[name] !== undefined)
+  if (capped.length) request.source_budgets = Object.fromEntries(capped.map((name) => [name, { max_calls: caps[name] }]))
   return request
 }
 
@@ -170,6 +185,8 @@ export function draftFromSearch(params: SearchParams, region: SearchRegion | nul
     includePersonal: params.include_personal ?? false,
     verify: Boolean(params.verify || params.only_verified),
     onlyVerified: params.only_verified ?? false,
+    findEmails: params.find_emails ?? false,
+    enrichers: (params.sources ?? []).filter((name) => ENRICHERS.includes(name)),
     minConfidence: null,
     google: params.sources?.includes(GOOGLE) ?? false,
     googleCalls: params.source_budgets?.[GOOGLE]?.max_calls ?? null,
@@ -185,6 +202,8 @@ export function optionsSummary(draft: SearchDraft): string[] {
   if (!draft.crawl) out.push('websites not read')
   if (draft.onlyVerified) out.push('verified emails only')
   else if (draft.verify) out.push('verification on')
+  if (draft.findEmails) out.push('missing emails found')
+  if (draft.enrichers.length) out.push(`${draft.enrichers.length === 1 ? 'one enricher' : `${draft.enrichers.length} enrichers`} on your key`)
   if (draft.includePersonal) out.push('personal addresses included')
   if (draft.minConfidence !== null) out.push(`confidence from ${Math.round(draft.minConfidence * 100)}%`)
   if (draft.google) out.push('Google Places on')

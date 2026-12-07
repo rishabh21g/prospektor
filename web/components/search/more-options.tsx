@@ -24,6 +24,8 @@ interface Props {
   limit?: { control: React.ReactNode; summary: string }
   /** A source on the organisation's own key, when the platform offers one; `calls` is the cap the search will send. */
   ownKey?: { source: Source; calls: number | null; estimate?: Estimate['provider_calls'][number] }
+  /** Enrichers on the organisation's own key (Apollo, Prospeo) the platform offers. */
+  enrichers?: Source[]
 }
 
 const SOURCES_HREF = '/app/settings/sources'
@@ -89,7 +91,36 @@ function OwnKeySource({ draft, onChange, source, calls, estimate }: Pick<Props, 
 const DEFAULT_CONFIDENCE = 0.6
 
 /** Everything a first search does not need. Paid options are never on by default. */
-export function MoreOptions({ draft, onChange, features, costs, limit, ownKey }: Props) {
+/** One switch per enricher on the organisation's key: asked before the platform's finders, billed by its provider. */
+function OwnKeyEnrichers({ draft, onChange, enrichers }: Pick<Props, 'draft' | 'onChange'> & { enrichers: Source[] }) {
+  const ready = enrichers.filter(readyForSearch)
+  if (!ready.length) {
+    return (
+      <p className="type-hint text-ink-2">
+        Apollo or Prospeo can find more emails on a key of your own.{' '}
+        <Link href={SOURCES_HREF} className={LINK}>
+          Set one up in Data sources
+        </Link>
+      </p>
+    )
+  }
+  return (
+    <>
+      {ready.map((source) => (
+        <Switch
+          key={source.name}
+          checked={draft.enrichers.includes(source.name)}
+          onCheckedChange={(on) => onChange({ enrichers: on ? [...draft.enrichers, source.name] : draft.enrichers.filter((name) => name !== source.name) })}
+          label={`Also ask ${source.label} for emails, with your key`}
+          description={`Asked before the paid finders, for businesses still without an email. ${source.label} bills you for each lookup; it costs no credits.`}
+          switchSize="sm"
+        />
+      ))}
+    </>
+  )
+}
+
+export function MoreOptions({ draft, onChange, features, costs, limit, ownKey, enrichers }: Props) {
   const changed = optionsSummary(draft)
   const summary = limit ? [limit.summary, ...changed] : changed
   const [open, setOpen] = useState(changed.length > 0)
@@ -127,6 +158,16 @@ export function MoreOptions({ draft, onChange, features, costs, limit, ownKey }:
               ) : null}
             </>
           ) : null}
+          {features.email_finding ? (
+            <Switch
+              checked={draft.findEmails}
+              onCheckedChange={(findEmails) => onChange({ findEmails })}
+              label="Find missing emails with paid finders"
+              description={`For a business whose website shows no email, ask the email finders in turn, cheapest first, until one gives a checked address.${costs ? ` Costs ${credits(costs.per_found_email)} for each email found.` : ''}`}
+              switchSize="sm"
+            />
+          ) : null}
+          {enrichers?.length ? <OwnKeyEnrichers draft={draft} onChange={onChange} enrichers={enrichers} /> : null}
           <Switch
             checked={draft.includePersonal}
             onCheckedChange={(includePersonal) => onChange({ includePersonal })}

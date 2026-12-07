@@ -75,7 +75,7 @@ export function meta(): Meta {
     signup_credits: SIGNUP_CREDITS,
     email_mode: emailMode(),
     email_verification_required: emailMode() === 'smtp',
-    features: { scoring: false, verification: false, email_finding: false, browser_crawl: false },
+    features: { scoring: false, verification: true, email_finding: true, browser_crawl: false },
     limits: { export_sync_rows: 1000, bulk_selection: 5000 },
   }
 }
