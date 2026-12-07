@@ -38,7 +38,9 @@ Find businesses in a region and write them to a CSV or JSON file.
 prospektor search CATEGORY --region REGION [OPTIONS]
 ```
 
-`CATEGORY` is a business type such as `dentist`. Separate several with commas: `"dentist,orthodontist"`.
+`CATEGORY` is a business type such as `dentist` or `dentists`. Separate several with commas:
+`"dentist,orthodontist"`. It resolves to the same categories as on the hosted API
+([how](../architecture/pipeline.md#plan)).
 
 | Option | Default | Meaning |
 | --- | --- | --- |

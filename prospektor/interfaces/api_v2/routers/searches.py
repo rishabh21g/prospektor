@@ -159,8 +159,8 @@ def unknown_category(error: UnknownCategory) -> ApiError:
     return ApiError(422, "unknown_category", str(error), details={"suggestions": error.suggestions})
 
 
-def check_categories(categories: list[str] | None) -> None:
-    """Canonical ids are checked at submit; free text is resolved by the worker."""
+def check_categories(categories: list[str] | None, text: str | None = None) -> None:
+    """Canonical ids must be ids; free text must resolve, with the resolver the worker's plan uses."""
     taxonomy = load_taxonomy()
     for category in categories or []:
         if category not in taxonomy:
@@ -169,12 +169,17 @@ def check_categories(categories: list[str] | None) -> None:
             except UnknownCategory as error:
                 raise unknown_category(error) from None
             raise unknown_category(UnknownCategory(category, suggestions[:5]))
+    if text:
+        try:
+            taxonomy_resolve.resolve_categories(text, taxonomy)
+        except UnknownCategory as error:
+            raise unknown_category(error) from None
 
 
 def stage_search(params: SearchParams, org_settings: dict[str, Any]) -> pipeline.Search:
     """The request as the stages take it: the fields they know, with the organisation's defaults applied."""
     asked = params.model_dump(include=_STAGE_FIELDS)
-    asked["category"] = params.category or ",".join(params.categories or [])
+    asked["category"] = estimates.requested_categories(params)
     if params.include_personal is None:
         asked["include_personal"] = bool(org_settings.get("include_personal_default", False))
     return pipeline.Search(**asked)
@@ -287,7 +292,7 @@ async def submit(
     """The search row, the reservation, the plan task and the idempotency record commit together; the send follows."""
     check_params(params, customer_sources(known))
     check_features(params, settings)
-    check_categories(params.categories)
+    check_categories(params.categories, params.category)
     ticket = getattr(request.state, "idempotency", None)
     async with org_transaction(resources, org.org_id) as session:
         if principal.kind == "user" and settings.email_verification_required:

@@ -1,14 +1,22 @@
 import pytest
 
-from prospektor.discovery.categories import ALIASES, UnknownCategory
+from prospektor.discovery.categories import UnknownCategory
 from prospektor.taxonomy.mapping import RELATIONS, load_mapping
-from prospektor.taxonomy.resolve import resolve_categories
+from prospektor.taxonomy.resolve import key, resolve_categories
 from prospektor.taxonomy.tree import load
 
 
-def test_every_v1_alias_target_is_a_canonical_id():
+def test_a_synonym_is_never_another_categorys_id_or_label():
+    """A synonym is looked up first, so one that named another category would hide it."""
     taxonomy = load()
-    assert [target for targets in ALIASES.values() for target in targets if target not in taxonomy] == []
+    names = {key(category.label): category.id for category in taxonomy.all()} | {i: i for i in taxonomy.ids()}
+    clashes = [
+        (word, category.id)
+        for category in taxonomy.all()
+        for word in category.synonyms
+        if names.get(key(word), category.id) != category.id
+    ]
+    assert clashes == []
 
 
 def test_the_tree_is_sound():
