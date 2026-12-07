@@ -92,6 +92,7 @@ def fetch_region(bbox: BBox, cache_dir: Path, release: str) -> Path:
                 basic_category,
                 taxonomy.primary AS category,
                 taxonomy.hierarchy AS hierarchy,
+                taxonomy.alternates AS alternates,
                 bbox.xmin AS lng,
                 bbox.ymin AS lat
             FROM read_parquet('{_SOURCE.format(release=release)}')
@@ -116,17 +117,34 @@ def category_vocabulary(path: Path) -> set[str]:
     return {name for (name,) in rows if name}
 
 
+def columns_of(path: Path) -> set[str]:
+    return {row[0] for row in duckdb.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(path)]).fetchall()}
+
+
+def in_categories(columns: set[str]) -> tuple[str, int]:
+    """SQL true for a row in any of the categories, and how many times the list is bound.
+
+    The list is already expanded to descendants. A place is in a category through its hierarchy, its
+    basic category or one of its alternates; a file written before alternates were kept has none.
+    """
+    tests = ["list_has_any(coalesce(hierarchy, []::VARCHAR[]), ?)", "list_contains(?, basic_category)"]
+    if "alternates" in columns:
+        tests.append("list_has_any(coalesce(alternates, []::VARCHAR[]), ?)")
+    return f"({' OR '.join(tests)})", len(tests)
+
+
 def query_places(path: Path, categories: list[str], min_confidence: float) -> list[dict]:
-    """Named, open places in the cached region that belong to any of the categories."""
+    """Named, open places in the cached region that belong to any of the categories (already expanded)."""
+    matches, times = in_categories(columns_of(path))
     cursor = duckdb.execute(
-        """
+        f"""
         SELECT * FROM read_parquet(?)
         WHERE name IS NOT NULL
           AND confidence >= ?
           AND coalesce(operating_status, 'open') <> 'permanently_closed'
-          AND (list_has_any(coalesce(hierarchy, []::VARCHAR[]), ?) OR list_contains(?, basic_category))
+          AND {matches}
         """,
-        [str(path), min_confidence, categories, categories],
+        [str(path), min_confidence, *[categories] * times],
     )
     columns = [column[0] for column in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]

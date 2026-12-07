@@ -12,6 +12,7 @@ from typing import Any
 import duckdb
 
 from prospektor.core.models import BBox
+from prospektor.discovery import overture
 from prospektor.lake.locks import FileLocks, Lock
 from prospektor.lake.schema import CELL_DEG, cell_width_deg
 from prospektor.sources.base import Dropped
@@ -61,11 +62,13 @@ class RegionFiles:
             con.close()
 
     def candidates(self, release: str, bbox: BBox, category_ids: list[str]) -> list[PlaceRecord]:
-        """Named, open places of the box in any of the categories. `category_ids` is already expanded."""
-        where = f"{_OPEN} AND (list_has_any(coalesce(hierarchy, []::VARCHAR[]), ?) OR list_contains(?, basic_category))"
-        wanted = set(category_ids)
-        # The file is filtered on the source's own names; the canonical ids decide, as they do in the lake.
-        return [r for r in self._records(release, bbox, where, [category_ids, category_ids]) if wanted & set(r.category_ids)]
+        """Named, open places of the box in any of the categories. `category_ids` is already expanded.
+
+        Overture's names are the canonical ids, so the file is filtered on them as the local extract is,
+        alternates included; a record's own `category_ids` stay its hierarchy, so its primary is unchanged.
+        """
+        matches, times = overture.in_categories(overture.columns_of(self._file(release, bbox)))
+        return self._records(release, bbox, f"{_OPEN} AND {matches}", [category_ids] * times)
 
     def companions(self, release: str, bbox: BBox, candidates: list[PlaceRecord]) -> list[PlaceRecord]:
         """Places of any category within a cell of a candidate: what may be the same business."""

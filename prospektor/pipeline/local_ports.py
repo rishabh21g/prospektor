@@ -25,6 +25,7 @@ from prospektor.pipeline.events import (
     message,
 )
 from prospektor.pipeline.models import Place
+from prospektor.taxonomy.tree import load
 from prospektor.verify.cache import VerifyCache
 
 # A locality seen on fewer places than this is more likely a typo than a place name.
@@ -274,7 +275,9 @@ class OvertureExtract:
         return overture.category_vocabulary(self._extract(bbox, release))
 
     def candidates(self, bbox: BBox, release: str, categories: list[str], min_confidence: float) -> list[Lead]:
-        rows = overture.query_places(self._extract(bbox, release), categories, min_confidence)
+        # Expanded as the lake expands them, so a place known only by its basic category is in its parents too.
+        wanted = sorted({*load().expand(categories), *categories})
+        rows = overture.query_places(self._extract(bbox, release), wanted, min_confidence)
         return [to_lead(row, release) for row in rows]
 
     def place_postcodes(self, bbox: BBox, release: str) -> dict[str, set[str]]:

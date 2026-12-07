@@ -12,6 +12,8 @@ RELATIONS = ("exact", "narrower", "broader")
 IDENTITY = frozenset({"overture"})
 # Sources that share another's vocabulary.
 SHARED_FILE = {"foursquare_api": "foursquare_os"}
+# Foursquare's labels are paths from the broadest category down.
+_PATH = " > "
 
 
 @dataclass(frozen=True)
@@ -37,9 +39,28 @@ class SourceMapping:
         if self.source in IDENTITY:
             found = [category for category in source_categories if category in self._taxonomy]
         else:
-            mapped = (self._entries.get(category) for category in source_categories)
-            found = [entry.canonical_id for entry in mapped if entry and entry.relation != "broader"]
+            mapped = (entry for category in source_categories for entry in self._mapped(category))
+            found = [entry.canonical_id for entry in mapped if entry.relation != "broader"]
         return sorted(dict.fromkeys(found), key=self._taxonomy.depth)
+
+    def _mapped(self, category: str) -> list[Mapped]:
+        """The entry for a source category; for one the file does not list, what it is a kind of.
+
+        `amenity=cafe;restaurant` is each of its values. A Foursquare label is a path, so
+        `Dining and Drinking > Restaurant > Italian Restaurant` is a narrower kind of its nearest listed ancestor.
+        """
+        entry = self._entries.get(category)
+        if entry:
+            return [entry]
+        tag, equals, values = category.partition("=")
+        if equals and ";" in values:
+            return [found for value in values.split(";") if (found := self._entries.get(f"{tag}={value.strip()}"))]
+        parts = category.split(_PATH)
+        for depth in range(len(parts) - 1, 0, -1):
+            ancestor = self._entries.get(_PATH.join(parts[:depth]))
+            if ancestor:
+                return [ancestor if ancestor.relation == "broader" else Mapped(ancestor.canonical_id, "narrower")]
+        return []
 
     def source_categories(self, canonical_ids: list[str]) -> list[str]:
         """The reverse, for a live source that must be asked in its own vocabulary."""
