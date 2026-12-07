@@ -139,13 +139,13 @@ export function SendDialog({ target, onClose, nextSearchHref }: Props) {
               <DialogDescription>
                 {saved === 'saved' ? 'The file is in your downloads. ' : saved === 'saving' ? 'Downloading… ' : null}
                 {saved === 'refused' && problem?.expired ? (
-                  <button type="button" onClick={() => { setJob(null); setProblem(null) }} className="cursor-pointer text-ink underline underline-offset-2">
+                  <Button type="button" variant="link" size="sm" onClick={() => { setJob(null); setProblem(null) }} className="h-auto p-0 align-baseline text-ink underline underline-offset-2 hover:decoration-flag">
                     Prepare it again
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" onClick={() => { setProblem(null); void save(current) }} className="cursor-pointer text-ink underline underline-offset-2">
+                  <Button type="button" variant="link" size="sm" onClick={() => { setProblem(null); void save(current) }} className="h-auto p-0 align-baseline text-ink underline underline-offset-2 hover:decoration-flag">
                     {saved === 'saved' ? 'Download it again' : 'Download'}
-                  </button>
+                  </Button>
                 )}
               </DialogDescription>
             </DialogHeader>

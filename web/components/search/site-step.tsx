@@ -150,7 +150,6 @@ export const SiteStep = forwardRef<HTMLElement, Props>(function SiteStep({ draft
 
   return (
     <section ref={ref} aria-labelledby={ids.title} className="space-y-4">
-      <p aria-hidden="true" className="eyebrow text-ink-3">01 · Your website</p>
       {state === 'skipped' ? (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id={ids.title} className="font-medium text-ink">

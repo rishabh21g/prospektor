@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check } from '@phosphor-icons/react'
+import { ArrowLeft, Check } from '@phosphor-icons/react'
+import { Button } from '@/components/wensity/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogScrollBody, DialogTitle } from '@/components/wensity/dialog'
 import { Input } from '@/components/wensity/input'
 import { categoryTree } from '@/lib/client/resources'
@@ -72,9 +73,9 @@ export function CategoryBrowser({ open, onOpenChange, chosen, onPick }: Props) {
           <div className="min-w-0 space-y-2">
             <Input aria-label="Filter this group" placeholder="Filter this group" value={filter} onChange={(event) => setFilter(event.target.value)} />
             {trail.length ? (
-              <button type="button" onClick={() => { setTrail(trail.slice(0, -1)); setFilter('') }} className="type-hint inline-flex min-h-9 cursor-pointer items-center text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink">
+              <Button type="button" variant="link" size="sm" onClick={() => { setTrail(trail.slice(0, -1)); setFilter('') }} leftIcon={<ArrowLeft aria-hidden="true" />} className="min-h-9 px-0 text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink">
                 Back from {trail[trail.length - 1].label}
-              </button>
+              </Button>
             ) : null}
             <ul aria-label="Categories" className="min-h-48">
               {shown.map((item) => {
