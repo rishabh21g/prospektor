@@ -29,7 +29,7 @@ them. `prospektor-admin db upgrade` applies the migrations.
 | `search_tasks` | The durable state of every stage of every search, keyed by `(search_id, lead_id, stage)`. See [queues and workers](./queues-and-workers.md). |
 | `search_events` | The search's event log, numbered by `seq`, which the event stream replays. |
 | `search_source_calls` | Requests one search has made to one source paid with the organisation's own key, held against that source's per-search cap. |
-| `leads` | One business in one search's results, with its `place_key`, fields, flags (`has_email`, `has_verified_email`), score and opener. |
+| `leads` | One business in one search's results, with its `place_key`, fields, its `category` and `category_ids` (that category and every broader one, for the category filter), flags (`has_email`, `has_verified_email`), score and opener. |
 | `lead_contacts` | One row per email, phone, website or social value of a lead, with its provenance (see [pipeline](./pipeline.md#provenance)). |
 | `lead_sources` | One row per source record a lead was built from, with the entity-resolution match. |
 | `lists`, `list_leads` | Saved sets of leads from any number of searches. |

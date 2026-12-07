@@ -598,6 +598,24 @@ async def test_pg_leads_of_a_running_search_with_provenance_filters_and_sorts(ap
         assert (await client.get(base, headers=api.a.headers)).json()["complete"] is True
 
 
+async def test_pg_the_category_filter_includes_narrower_categories_and_reads_plain_words(api: Api) -> None:
+    tag = secrets.token_hex(3)
+    leads = [clinic(0, tag, category="dental_clinic"), clinic(1, tag, category="orthodontics"), clinic(2, tag, category="cafe")]
+    async with api.client() as client:
+        search_id, _ = await running_search(api, client, api.a, leads)
+
+        async def names(category: str) -> list[str]:
+            answer = await client.get(f"{V2}/searches/{search_id}/leads?category={category}&sort=name", headers=api.a.headers)
+            assert answer.status_code == 200, answer.text
+            return [lead["name"][:10] for lead in answer.json()["data"]]
+
+        dentists = ["Clinic 000", "Clinic 001"]
+        assert await names("dental_clinic") == dentists == await names("Dentists")
+        assert await names("health_care") == dentists
+        assert await names("cafe,orthodontics") == ["Clinic 001", "Clinic 002"]
+        assert await names("zeppelin hangar") == []
+
+
 async def test_pg_scored_leads_sort_first_and_unscored_last_in_both_directions(api: Api) -> None:
     tag = secrets.token_hex(3)
     scored = {0: 90, 1: 40, 2: None, 3: 70, 4: None}

@@ -144,8 +144,10 @@ done
 
 `complete` is `false` while the search can still add or fill in rows. Useful query parameters:
 `has_email`, `has_phone`, `has_website`, `email_kind` (`generic` or `personal`), `min_score`,
-`crawl_status`, `q`, and `sort` (`score`, `confidence`, `name` or `created_at`, with `-` for
-descending; the default is `-confidence`, or `-score` when the search was scored).
+`crawl_status`, `q`, `category` (ids or plain words, comma-separated; a broad category such as
+`health_care` includes the narrower ones), and `sort` (`score`, `confidence`, `name` or
+`created_at`, with `-` for descending; the default is `-confidence`, or `-score` when the search was
+scored).
 
 Every phone and email in a lead lists where it came from:
 
