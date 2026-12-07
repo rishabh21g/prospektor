@@ -382,3 +382,31 @@ def test_the_estimate_is_a_range_from_the_open_sources_count():
     assert (estimate.requests_min, estimate.requests_max) == (20, 60)
     assert (estimate.usd_min, estimate.usd_max) == (Decimal("0.350"), Decimal("1.050"))
     assert connector().estimate(query()).requests_min == 2
+
+
+CLEANING = [
+    "air_duct_cleaning_service", "b2b_cleaning_and_waste_management", "carpet_cleaning", "cleaning_products_supplier",
+    "cleaning_service", "dry_cleaning", "home_cleaning", "industrial_cleaning_service", "office_cleaning",
+    "pool_cleaning", "solar_panel_cleaning",
+]  # fmt: skip
+
+
+def test_a_broad_word_runs_a_few_general_passes():
+    asked = [pass_.category_id for pass_ in passes(CLEANING)]
+    assert len(asked) == google_places.MAX_PASSES and "cleaning_service" in asked
+    # Office and industrial cleaning sit under cleaning service: its pass finds them.
+    every = [pass_.category_id for pass_ in passes(CLEANING, limit=20)]
+    assert len(every) == 9 and "office_cleaning" not in every
+    assert [pass_.category_id for pass_ in passes(CLEANING, limit=1)] == ["cleaning_service"]
+
+
+def test_a_child_with_its_own_google_type_keeps_its_pass():
+    asked = {pass_.category_id: pass_.included_type for pass_ in passes(["ceiling_and_roofing_repair_and_service", "roofing"])}
+    assert asked == {"ceiling_and_roofing_repair_and_service": None, "roofing": "roofing_contractor"}
+
+
+def test_the_estimate_counts_the_passes_that_run_and_says_when_some_were_cut():
+    one = connector().estimate(query(expected_places=200))
+    many = connector().estimate(query(expected_places=200).model_copy(update={"category_ids": CLEANING}))
+    assert many.requests_min == one.requests_min * google_places.MAX_PASSES
+    assert one.note is None and many.note.startswith("Google Places asks about 3 of 9 categories")

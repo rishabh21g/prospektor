@@ -104,6 +104,7 @@ class CostEstimate(BaseModel):
     requests_max: int
     usd_min: Any | None = None
     usd_max: Any | None = None
+    note: str | None = None  # what the user should know about the estimate, such as passes cut
 
 
 class DiscoveryPage(BaseModel):
