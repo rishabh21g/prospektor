@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
+import { themeScriptProps } from '@/lib/theme-script'
 import { ToastList, ToastProvider } from '@/components/wensity/toast'
 import { TooltipProvider } from '@/components/wensity/tooltip'
 import { ApiError } from '@/lib/api-error'
@@ -25,7 +26,7 @@ function newQueryClient() {
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(newQueryClient)
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange scriptProps={themeScriptProps}>
       <MotionConfig reducedMotion="user">
         <QueryClientProvider client={queryClient}>
           <TooltipProvider delay={150}>
