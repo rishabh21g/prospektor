@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { MagnifyingGlass, StopCircle, Storefront, WarningCircle, XCircle, type Icon } from '@phosphor-icons/react'
+import { Coins, EnvelopeSimple, MagnifyingGlass, StopCircle, Storefront, WarningCircle, XCircle, type Icon } from '@phosphor-icons/react'
 import { LinkButton } from '@/components/shell/link-button'
 import { CARD } from '@/components/shell/states'
 import { Button } from '@/components/wensity/button'
@@ -124,10 +124,10 @@ function Stats({ searches, limit }: { searches: Search[]; limit: number }) {
     <StatPanel
       label="At a glance"
       stats={[
-        { label: 'Searches', value: thisMonth, unit: more ? '+' : undefined, caption: 'this month' },
-        { label: 'Businesses found', value: businesses, caption: `in your last ${count(searches.length)} searches` },
-        { label: 'Have an email', value: emailTotal ? Math.round((withEmail / emailTotal) * 100) : null, unit: '%', caption: emailTotal ? `${count(withEmail)} of ${count(emailTotal)}` : 'none finished yet', flag: true },
-        ...(credits ? [{ label: 'Credits', value: credits.balance, caption: 'left to spend' }] : []),
+        { label: 'Searches', icon: MagnifyingGlass, value: thisMonth, unit: more ? '+' : undefined, caption: 'this month' },
+        { label: 'Businesses found', icon: Storefront, value: businesses, caption: `in your last ${count(searches.length)} searches` },
+        { label: 'Have an email', icon: EnvelopeSimple, value: emailTotal ? Math.round((withEmail / emailTotal) * 100) : null, unit: '%', caption: emailTotal ? `${count(withEmail)} of ${count(emailTotal)}` : 'none finished yet', flag: true },
+        ...(credits ? [{ label: 'Credits', icon: Coins, value: credits.balance, caption: 'left to spend' }] : []),
       ]}
     />
   )

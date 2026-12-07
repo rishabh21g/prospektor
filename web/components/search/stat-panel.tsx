@@ -1,5 +1,6 @@
 'use client'
 
+import type { Icon } from '@phosphor-icons/react'
 import { CARD } from '@/components/shell/states'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { Card } from '@/components/wensity/card'
@@ -8,6 +9,7 @@ import { cn } from '@/lib/utils'
 
 export interface Stat {
   label: string
+  icon?: Icon
   value?: number | null
   unit?: string
   caption?: string
@@ -23,7 +25,10 @@ export function StatPanel({ stats, label, live = false, className }: { stats: St
       <dl aria-label={label} className={cn('grid grid-cols-2 gap-px bg-line', stats.length > 3 ? 'lg:grid-cols-4' : 'sm:grid-cols-3')}>
         {stats.map((stat) => (
           <div key={stat.label} className="flex flex-col bg-paper-raised px-5 py-5">
-            <dt className="text-[13px] text-ink-2">{stat.label}</dt>
+            <dt className="flex items-center gap-1.5 text-[13px] text-ink-2">
+              {stat.icon ? <stat.icon aria-hidden="true" className="size-4 shrink-0 text-ink-3" /> : null}
+              {stat.label}
+            </dt>
             <dd className={cn('order-none mt-2 text-[2.5rem] font-normal leading-[2.75rem] tracking-[-0.04em] tabular', stat.flag ? 'text-flag-text' : 'text-ink')}>
               {typeof stat.value !== 'number' ? (
                 <span className="text-ink-3">–</span>

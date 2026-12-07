@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
-import { SlidersHorizontal, Columns, FunnelSimple, MagnifyingGlass } from '@phosphor-icons/react'
+import { SlidersHorizontal, Columns, EnvelopeSimple, FunnelSimple, Globe, MagnifyingGlass, Phone, SealCheck, type Icon } from '@phosphor-icons/react'
 import { Empty, LoadError } from '@/components/shell/states'
 import { Badge } from '@/components/wensity/badge'
 import { Button } from '@/components/wensity/button'
@@ -35,6 +35,8 @@ interface QuickFilter {
   label: string
   count?: number | null
 }
+
+const QUICK_ICON: Record<QuickFilter['key'], Icon> = { has_email: EnvelopeSimple, verified: SealCheck, has_phone: Phone, has_website: Globe }
 
 export interface LeadsPanelProps {
   /** Controls of the page that sit at the end of the toolbar, which stays in view (the map's switch). */
@@ -256,8 +258,10 @@ export const LeadsPanel = memo(function LeadsPanel(props: LeadsPanelProps) {
         </div>
         {quick.map((item) => {
           const on = view.filter[item.key] === true
+          const Mark = QUICK_ICON[item.key]
           return (
             <Button key={item.key} variant="outline" size="sm" aria-pressed={on} onClick={() => setFilter({ [item.key]: on ? undefined : true })} className={cn(on && 'border-ink bg-ink text-paper hover:border-ink hover:bg-ink hover:text-paper')}>
+              <Mark aria-hidden="true" />
               {item.label}
               {item.count !== undefined && item.count !== null ? <span className={cn('tabular font-mono text-[11px]', on ? 'text-paper' : 'text-ink-2')}>{count(item.count)}</span> : null}
             </Button>
