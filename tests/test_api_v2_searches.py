@@ -22,6 +22,7 @@ import pytest_asyncio
 from api_v2_contract import ENDPOINTS, Endpoint
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import iter_route_contexts
+from lake_fixtures import RELEASE, overture_row, write_region_file
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
 from test_api_v2_core import ORIGIN, FakeSessions, error_of, make_settings
@@ -888,6 +889,14 @@ async def test_the_estimate_from_a_count_a_balance_and_the_costs() -> None:
     assert (limited.cost.max, limited.expected_leads.high, limited.warnings) == (200, 100, [])
 
 
+async def test_an_estimate_prices_finding_as_the_reservation_does() -> None:
+    costs = credits.Costs(per_lead=1, per_verified_email=2, per_found_email=3)
+    asked = SearchParams(category="x", region="Austin", limit=10, verify=True, find_emails=True)
+    found = estimates.build(asked, AUSTIN, [], None, 1000, costs)
+    assert [line.metric for line in found.cost.breakdown] == ["lead", "verified_email", "found_email"]
+    assert found.cost.unit == costs.unit(verifying=True, finding=True) == 6
+
+
 async def test_an_estimate_with_no_local_data_has_no_candidates() -> None:
     found = estimates.build(SearchParams(category="x", region="Austin"), AUSTIN, [], None, 0, credits.Costs())
     assert found.candidates is None and found.expected_leads is None and found.cost.max is None
@@ -901,6 +910,18 @@ async def test_place_counts_never_download(tmp_path: Path, monkeypatch) -> None:
     # A known release with no extract for this area is still no count, and no fetch.
     monkeypatch.setenv("PROSPEKTOR_OVERTURE_RELEASE", "2026-09-23.1")
     assert await counts.count(AUSTIN.bbox, ["dental_clinic"], 0.6) is None
+
+
+async def test_place_counts_read_the_region_file_a_search_left(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PROSPEKTOR_OVERTURE_RELEASE", RELEASE)
+    rows = [
+        overture_row("a", "Smile Dental", lng=-97.74, lat=30.27),
+        overture_row("b", "Bright Teeth", lng=-97.70, lat=30.30),
+        overture_row("c", "Corner Cafe", lng=-97.72, lat=30.28, basic_category="cafe", category="cafe", hierarchy=["food_and_drink", "cafe"]),
+    ]
+    write_region_file(tmp_path, AUSTIN.bbox, rows)
+    counted = await seams.PlaceCounts(tmp_path).count(AUSTIN.bbox, ["dental_clinic"], 0.6)
+    assert counted is not None and counted.total == 2 and len(counted.points) == 2
 
 
 async def test_estimate_error_codes_over_http(fakes: Fakes, monkeypatch) -> None:

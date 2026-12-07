@@ -209,6 +209,20 @@ def write_v1_extract(home: Path, bbox: BBox, rows: list[dict], release: str = RE
     return path
 
 
+def write_region_file(lake_dir: Path, bbox: BBox, rows: list[dict], release: str = RELEASE) -> Path:
+    """The file `worker-search` leaves for a region in the places lake (`RegionFiles`), with the same columns."""
+    from prospektor.sources.bulk.overture import OvertureConnector
+
+    connector = OvertureConnector()
+    path = connector.region_path(connector.release(release), bbox, lake_dir / "regions" / "overture")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect()
+    _load_flat(con, [{"brand": None, "brand_wikidata": None, "datasets": []} | row for row in rows], lake_dir / "scratch-region")
+    con.execute(f"COPY (SELECT * FROM flat) TO '{path}' (FORMAT parquet)")
+    con.close()
+    return path
+
+
 def write_overture_release(directory: Path, rows: list[dict]) -> str:
     """The same rows in Overture's own nested layout. Returns the location a connector reads."""
     path = directory / "release.parquet"

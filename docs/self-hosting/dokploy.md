@@ -114,8 +114,8 @@ old schema.
 ## 4. The API and the web app
 
 **`api`**: environment from `api.env.example`. Set `PROSPEKTOR_PUBLIC_ORIGIN` to the site's https
-origin, the two secrets, and the database and Redis URLs. Mount a volume at `/data/objects` (see
-[Volumes](#volumes)). The image listens on port 8220 and has a health check on `/api/v2/ready`.
+origin, the two secrets, and the database and Redis URLs. Mount the `/data/objects` volume and the
+places lake's `/cache` volume (see [Volumes](#volumes)). The image listens on port 8220 and has a health check on `/api/v2/ready`.
 
 **`web`**: environment from `web.env.example`. Set `PROSPEKTOR_API_INTERNAL_URL` to the API's internal
 address, `http://<api internal host>:8220`; server-rendered pages call the API there. The
@@ -187,12 +187,12 @@ Dokploy's own database backups are an alternative for the dump itself, but they 
 
 ## Volumes
 
-Three services share export files, and two share the places lake:
+Three services share export files, and three share the places lake:
 
 | Mount | Default variable | Shared by |
 |---|---|---|
 | `/data/objects` | `PROSPEKTOR_OBJECT_STORE_DIR=/data/objects` | `api` (serves files), `worker-enrich` (writes them), `scheduler` (expires them) |
-| `/cache` | `PROSPEKTOR_LAKE_CACHE_DIR=/cache/lake` | `worker-search` (reads), `scheduler` (ingests) |
+| `/cache` | `PROSPEKTOR_LAKE_CACHE_DIR=/cache/lake` | `worker-search` (fetches regions), `scheduler` (ingests), `api` (counts businesses for an estimate) |
 | `/backups` | | `backup` |
 
 Separate applications share a volume only when they run on the same server and mount the same thing:
@@ -205,7 +205,8 @@ sudo mkdir -p /srv/prospektor/objects /srv/prospektor/cache
 sudo chown 10001:10001 /srv/prospektor/objects /srv/prospektor/cache
 ```
 
-If `api` cannot see what `worker-enrich` wrote, export downloads fail.
+If `api` cannot see what `worker-enrich` wrote, export downloads fail. If it cannot see the lake, every
+estimate says it has no count for the area.
 
 ## Scaling and redeploys
 

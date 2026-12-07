@@ -83,6 +83,8 @@ def cost_lines(params: SearchParams, costs: credits.Costs) -> list[CostLine]:
         lines.append(CostLine(metric="scored_lead", unit_cost=costs.per_scored_lead))
     if params.verify or params.only_verified:
         lines.append(CostLine(metric="verified_email", unit_cost=costs.per_verified_email))
+    if params.find_emails:
+        lines.append(CostLine(metric="found_email", unit_cost=costs.per_found_email))
     return lines
 
 
@@ -142,8 +144,10 @@ def provider_line(
     calls = _least(_least(range_.requests_max, max_calls), month_room(state, month_calls))
     usd = _least(None if range_.usd_max is None else Decimal(str(range_.usd_max)), max_usd)
     line = ProviderCalls(source=name, key_owner="customer", calls=calls, est_cost_usd=None if usd is None else float(usd))
-    cut = calls < range_.requests_min
-    return line, f"`{name}` may stop before the area is covered: its cap allows {calls} requests." if cut else None
+    notes = [range_.note] if range_.note else []
+    if calls < range_.requests_min:
+        notes.append(f"`{name}` may stop before the area is covered: its cap allows {calls} requests.")
+    return line, " ".join(notes) or None
 
 
 async def provider_lines(
