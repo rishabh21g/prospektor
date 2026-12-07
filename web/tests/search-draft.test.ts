@@ -11,7 +11,7 @@ describe('the draft search in the URL', () => {
   })
 
   it('round-trips everything the form holds', () => {
-    const draft = { ...sydney, radiusKm: 14, limit: null, crawl: false, includePersonal: true, verify: true, onlyVerified: true, minConfidence: 0.8, moved: true }
+    const draft = { ...sydney, radiusKm: 14, limit: null, crawl: false, includePersonal: true, verify: true, onlyVerified: true, findEmails: true, enrichers: ['apollo'], minConfidence: 0.8, moved: true }
     expect(draftFromQuery(draftToQuery(draft))).toEqual(draft)
   })
 
@@ -41,7 +41,7 @@ describe('the draft search in the URL', () => {
   it('sends the place by name, or by coordinates once the centre was moved', () => {
     expect(draftToRequest(sydney)).toEqual({
       categories: ['dentist'], region: 'Sydney, New South Wales, Australia', radius_km: 10, limit: 50,
-      crawl: true, include_personal: false, verify: false, only_verified: false,
+      crawl: true, include_personal: false, verify: false, only_verified: false, find_emails: false,
     })
     expect(draftToRequest({ ...sydney, moved: true, lat: -33.9, lng: 151.1 })?.region).toBe('-33.9,151.1')
     expect(draftToRequest({ ...sydney, wholeArea: true })?.radius_km).toBe(null)
@@ -49,7 +49,8 @@ describe('the draft search in the URL', () => {
 
   it('never turns a paid option on by itself', () => {
     const request = draftToRequest(draftFromQuery(new URLSearchParams('c=dentist&place=Sydney&at=-33.8,151.2')))
-    expect(request).toMatchObject({ verify: false, only_verified: false })
+    expect(request).toMatchObject({ verify: false, only_verified: false, find_emails: false })
+    expect(request).not.toHaveProperty('sources')
   })
 
   it('names Google Places only when the search switches it on, with its cap', () => {
@@ -61,6 +62,17 @@ describe('the draft search in the URL', () => {
     expect(draftFromQuery(draftToQuery(draft))).toEqual(draft)
     expect(draftFromSearch({ categories: ['plumber'], region: 'Leeds', sources: ['google_places'], source_budgets: { google_places: { max_calls: 7 } } }, null)).toMatchObject({ google: true, googleCalls: 7 })
     expect(optionsSummary({ ...EMPTY_DRAFT, google: true })).toEqual(['Google Places on'])
+  })
+
+  it('asks the email waterfall only when switched on, and names the own-key enrichers with a cap', () => {
+    expect(draftToRequest({ ...sydney, findEmails: true })).toMatchObject({ find_emails: true })
+    const both = draftToRequest({ ...sydney, google: true, googleCalls: 5, enrichers: ['apollo'] }, { apollo: 100 })
+    expect(both).toMatchObject({ sources: ['google_places', 'apollo'], source_budgets: { google_places: { max_calls: 5 }, apollo: { max_calls: 100 } } })
+    expect(draftToRequest({ ...sydney, enrichers: ['prospeo'] })).toMatchObject({ sources: ['prospeo'] })
+    expect(draftToRequest({ ...sydney, enrichers: ['prospeo'] })).not.toHaveProperty('source_budgets')
+    expect(draftFromQuery(new URLSearchParams('e=apollo,unknown,apollo')).enrichers).toEqual(['apollo'])
+    expect(draftFromSearch({ categories: ['plumber'], region: 'Leeds', find_emails: true, sources: ['google_places', 'apollo'] }, null)).toMatchObject({ findEmails: true, enrichers: ['apollo'], google: true })
+    expect(optionsSummary({ ...EMPTY_DRAFT, findEmails: true, enrichers: ['apollo'] })).toEqual(['missing emails found', 'one enricher on your key'])
   })
 
   it('fills the form from a past search', () => {

@@ -57,6 +57,16 @@ A finder is asked about a lead only when all of these hold:
 
 The CLI also needs the crawl on: `--no-crawl` turns finding off.
 
+In the web app, the switches are under **More options** on a new search:
+
+- **Find missing emails with paid finders** sets `find_emails`. It is shown when the deployment
+  offers `email_finding`, with the credits each found address costs.
+- **Also ask Apollo (or Prospeo) for emails, with your key** names that enricher in `sources`. It is
+  shown once the organisation has set the enricher up under **Settings → Data sources**. Without a
+  cap of the organisation's, the search sends one of two requests per business it asks for.
+
+The estimate adds a `found_email` line when finding is on.
+
 ## The finder chain
 
 `PROSPEKTOR_EMAIL_FINDERS` decides which finders are in the chain and in what order.

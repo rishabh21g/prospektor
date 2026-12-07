@@ -23,7 +23,7 @@ import { coversLittleOf, type LngLat } from '@/lib/geo'
 import { keyedSender, singleFlight } from '@/lib/idempotency'
 import { categoryIds, draftFromSearch, draftToQuery, draftToRequest, hasWhat, hasWhere, LIMIT_CHOICES, MAX_CATEGORIES, widerRadius, type SearchDraft } from '@/lib/search-draft'
 import { searchSentence, told, whereWords } from '@/lib/search-story'
-import { GOOGLE_PLACES, readyForSearch, searchCalls, searchSources } from '@/lib/sources'
+import { enricherBudgets, enricherSources, GOOGLE_PLACES, readyForSearch, searchCalls, searchSources } from '@/lib/sources'
 import type { RegionMatch, Search, SearchRequest } from '@/lib/types/api'
 import { cn } from '@/lib/utils'
 import { CategoryPicker } from './category-picker'
@@ -134,10 +134,16 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
   const where = hasWhere(draft) ? whereWords(draft.moved ? 'the chosen point' : draft.place, draft.wholeArea ? null : draft.radiusKm, unit) : ''
 
   // A source on the organisation's own key is sent only while it is ready, and always with a cap on its requests.
-  const google = searchSources(useSources().data)[0] ?? null
+  const sources = useSources().data
+  const google = searchSources(sources)[0] ?? null
   const googleOn = draft.google && google !== null && readyForSearch(google)
   const googleCalls = googleOn ? searchCalls(google, draft.googleCalls) : null
-  const request = useMemo(() => draftToRequest({ ...draft, google: googleOn, googleCalls }), [draft, googleOn, googleCalls])
+  const enrichers = useMemo(() => enricherSources(sources), [sources])
+  const enrichersOn = useMemo(() => enrichers.filter((source) => readyForSearch(source) && draft.enrichers.includes(source.name)), [enrichers, draft.enrichers])
+  const request = useMemo(
+    () => draftToRequest({ ...draft, google: googleOn, googleCalls, enrichers: enrichersOn.map((source) => source.name) }, enricherBudgets(enrichersOn, draft.limit)),
+    [draft, googleOn, googleCalls, enrichersOn],
+  )
   const settled = useDebounced(request, 400)
   const estimate = useEstimate(settled)
   const stale = estimate.isFetching || settled !== request
@@ -401,6 +407,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
             features={meta.features}
             costs={credits?.costs ?? null}
             limit={limitInOptions ? { control: limitControl, summary: limitSummary } : undefined}
+            enrichers={enrichers}
             ownKey={google ? { source: google, calls: googleCalls, estimate: estimate.data?.provider_calls.find((calls) => calls.source === GOOGLE_PLACES) } : undefined}
           />
           {googleError ? <p role="alert" className="type-hint text-danger">{googleError}</p> : null}

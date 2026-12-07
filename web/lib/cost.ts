@@ -1,7 +1,7 @@
 /* The cost sentence under the new-search form (screens.md §6.5). Costs are shown before they
    are incurred, and never from a number hardcoded here: they come from the estimate. */
 
-import { businesses, count, credits } from '@/lib/format'
+import { businesses, count, credits, listWords } from '@/lib/format'
 import type { Estimate } from '@/lib/types/api'
 
 export interface CostInput {
@@ -77,9 +77,16 @@ export function costLine(input: CostInput): CostLine {
   const asked = limit !== null && found !== null && limit < found ? `You asked for up to ${count(limit)}, so this` : 'This'
   let spend: string
   if (max === null) spend = `${asked} uses no more than your ${credits(balance)}.`
-  else if (extras > 0 && forList !== null) spend = `${asked} uses at most ${count(forList)} for the list, plus up to ${count(extras)} for email checks, of your ${credits(balance)}.`
+  else if (extras > 0 && forList !== null) spend = `${asked} uses at most ${count(forList)} for the list, plus up to ${count(extras)} for ${extrasWords(cost.breakdown)}, of your ${credits(balance)}.`
   else spend = `${asked} uses at most ${count(max)} of your ${credits(balance)}.`
   return { kind: 'ready', lines: [opening, spend], max, fitLimit: null, canSubmit: true }
+}
+
+/** What the credits beyond the list pay for, from the estimate's cost lines. */
+function extrasWords(breakdown: { metric: string }[]): string {
+  const words: Record<string, string> = { scored_lead: 'scoring', verified_email: 'email checks', found_email: 'finding emails' }
+  const named = breakdown.map((line) => words[line.metric]).filter(Boolean)
+  return named.length ? listWords(named) : 'email checks'
 }
 
 /** The line shown when the API refuses a search for lack of credits (402), from its details `{balance, needed}`. */
