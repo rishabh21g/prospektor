@@ -30,6 +30,7 @@ from prospektor.pipeline.chain import PATTERN_GUESS
 from prospektor.sources.spec import ORG_SCOPED_SOURCES
 from prospektor.storage.caches import FINDERS, SITE_CRAWL, url_key
 from prospektor.storage.lane import Lane
+from prospektor.taxonomy.tree import load as load_taxonomy
 
 LEADS = models.Lead.__table__
 CONTACTS = models.LeadContact.__table__
@@ -83,6 +84,14 @@ FROM unnest(CAST(:lead_ids AS text[])) WITH ORDINALITY AS o(id, position)
 WHERE leads.id = o.id COLLATE "C" AND leads.search_id = :search_id AND leads.org_id = :org_id
   AND leads.id >= :low AND leads.id < :high
 """)
+
+
+def category_path(category: str | None) -> list[str]:
+    """The lead's category and every broader one, so a filter on a parent finds it."""
+    taxonomy = load_taxonomy()
+    if category in taxonomy:
+        return taxonomy.path(category)
+    return [category] if category else []
 
 
 def key_scope(source: str) -> str:
@@ -249,6 +258,7 @@ class PgLeads:
             "id": child["lead_id"],
             "place_key": key,
             "position": position,
+            "category_ids": category_path(lead.category),
             "core_source": lead.source,
             "icp_reasons": lead.icp_reasons if lead.icp_reasons is not None else null(),
             "icp_signals": lead.icp_signals.model_dump(mode="json") if lead.icp_signals else null(),

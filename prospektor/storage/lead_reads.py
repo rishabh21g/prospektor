@@ -18,6 +18,7 @@ from sqlalchemy.types import NullType
 from prospektor.core import ids
 from prospektor.db import models
 from prospektor.storage.search_reads import like
+from prospektor.taxonomy.resolve import UnknownCategory, resolve_categories
 
 LEADS = models.Lead.__table__
 CONTACTS = models.LeadContact.__table__
@@ -72,6 +73,22 @@ class LeadSort(BaseModel, frozen=True):
 
 def split(text: str) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def filter_categories(text: str) -> list[str]:
+    """What a category filter matches: each id as sent, and plain words as a search resolves them.
+
+    A lead's `category_ids` hold its category's whole path, so a broad id finds the narrow leads.
+    Words nothing resolves match no lead, as an unknown id does.
+    """
+    names = split(text)
+    resolved = []
+    for name in names:
+        try:
+            resolved += resolve_categories(name)
+        except UnknownCategory:
+            continue
+    return list(dict.fromkeys([*names, *resolved]))
 
 
 def _sort_value(sort: LeadSort) -> ColumnElement[Any]:
@@ -131,7 +148,7 @@ def conditions(org_id: str, wanted: LeadFilter, id_range: tuple[str, str] | None
     if wanted.pushed_to and wanted.pushed_to != "none":
         found.append(false())
     if wanted.category:
-        names = split(wanted.category)
+        names = filter_categories(wanted.category)
         found.append(or_(LEADS.c.category.in_(names), LEADS.c.category_ids.overlap(names)))
     if wanted.country:
         found.append(LEADS.c.country == wanted.country.upper())
