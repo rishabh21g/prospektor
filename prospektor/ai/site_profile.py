@@ -10,7 +10,7 @@ from typing import Literal
 from urllib.parse import urldefrag, urljoin, urlsplit
 
 from pydantic import BaseModel, Field, field_validator
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from prospektor.ai.client import LLMClient
 from prospektor.ai.knowledge import system_prompt
