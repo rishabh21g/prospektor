@@ -1,18 +1,48 @@
+<div align="center">
+
 # Prospektor
 
-Local business leads from a region and a category: website, phone and email for every business,
-and where each value came from.
+**Local business leads from a region and a category: website, phone and email for every business,
+and where each value came from.**
 
 [![CI](https://github.com/rishabh21g/prospektor/actions/workflows/ci.yml/badge.svg)](https://github.com/rishabh21g/prospektor/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-orange.svg)](https://buymeachai.ezee.li/rishabh21g)
 
+[Live app](https://prospektor.rishabh.business) · [Docs](https://prospektor.rishabh.business/docs) ·
+[Self-host](docs/self-hosting/docker-compose.md) · [MCP server](docs/getting-started/mcp.md)
+
+<img src=".github/assets/search-results.jpg" alt="A finished search: 1,640 dentists near Sydney on a map, with each email and phone tagged by its source" width="100%">
+
+</div>
+
 Ask for "dentists within 10 km of Leeds" and Prospektor finds the places in open datasets
 (Overture Maps by default), removes duplicates, crawls each business's own website for the emails
 and phone numbers it publishes, and, with your keys, fills gaps through email finders and checks
 addresses with verifiers. Optional AI steps score each lead against your ideal customer and draft
 a first email grounded in facts from the lead's site.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/dashboard-home.jpg" alt="Dashboard home with searches, businesses found, email coverage and credits"></td>
+    <td width="50%"><img src=".github/assets/new-search.jpg" alt="New search: start from your website, pick a trade and a region, see the cost first"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Dashboard: recent searches, coverage and credits</sub></td>
+    <td align="center"><sub>New search: your website, a trade, a region, the cost up front</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/landing.jpg" alt="Landing page with the MCP, CLI, API and Docker quick starts"></td>
+    <td width="50%"><img src=".github/assets/docs.jpg" alt="Documentation site: architecture overview"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Landing page with copy-paste quick starts</sub></td>
+    <td align="center"><sub>Docs: use, self-host and extend</sub></td>
+  </tr>
+</table>
 
 ## What you get per lead
 
