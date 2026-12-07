@@ -50,8 +50,8 @@ The body fields you will use most:
 
 | Field | Meaning |
 | --- | --- |
-| `category` | Business type in plain words (`"dentist"`), or several separated by commas. |
-| `categories` | Canonical category ids instead; find them with `GET /categories?q=dent`. |
+| `category` | Business type in plain words (`"dentists"`, `"cafe, coffee shop"`), or several separated by commas. |
+| `categories` | Canonical category ids; find them with `GET /categories?q=dent`. Sent with `category`, the search reads both. |
 | `region` | A place name (`"Leeds, UK"`) or `"lat,lng"`. Coordinates need `radius_km`. |
 | `radius_km` | Search a circle around the region's centre instead of its bounds. |
 | `limit` | The most leads to keep. |
@@ -61,7 +61,9 @@ The body fields you will use most:
 `expected_leads` is a `{low, high}` range, `cost.unit` the credits per lead for the options you
 chose, `cost.max` the most the search can cost, and `affordable_leads` how many leads your balance
 pays for. A category the API does not know answers `422 unknown_category` with
-`details.suggestions`; a place it cannot find answers `422 region_not_found`.
+`details.suggestions`, from the estimate and from submit alike; a place it cannot find answers
+`422 region_not_found`. The words resolve the same way here, in the search itself and in the CLI
+([how](../architecture/pipeline.md#plan)).
 
 Options such as `verify`, `find_emails`, `browser` and `icp` (scoring) run only when the instance
 has them switched on. `GET /meta` lists them under `features`; asking for one that is off answers

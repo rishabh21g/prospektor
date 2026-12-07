@@ -4,7 +4,6 @@ import asyncio
 
 from prospektor.core.models import Region
 from prospektor.discovery import geocode
-from prospektor.discovery.categories import resolve_categories
 from prospektor.pipeline.events import (
     PlanCategories,
     PlanRegion,
@@ -14,6 +13,7 @@ from prospektor.pipeline.events import (
 )
 from prospektor.pipeline.models import Place, Plan, Search
 from prospektor.pipeline.ports import GeocodeCache, Ports
+from prospektor.taxonomy.resolve import resolve_categories
 
 
 async def _region(search: Search, geocodes: GeocodeCache) -> Region:
@@ -40,7 +40,7 @@ async def plan(search: Search, ports: Ports) -> Plan:
     if not await asyncio.to_thread(places.is_local, region.bbox, release):
         await ports.events.emit(search.id, StageStarted(stage="download"))
     vocabulary = await asyncio.to_thread(places.vocabulary, region.bbox, release)
-    categories = resolve_categories(search.category, vocabulary)
+    categories = resolve_categories(search.category, also=frozenset(vocabulary))
     await ports.events.emit(search.id, PlanCategories(categories=categories))
     await ports.events.emit(search.id, PlanSources(used=[places.source]))
     return Plan(region=region, categories=categories, releases={places.source: release})

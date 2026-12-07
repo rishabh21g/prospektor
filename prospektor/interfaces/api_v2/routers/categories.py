@@ -8,7 +8,6 @@ from rapidfuzz import process
 
 from prospektor.core.principal import Principal
 from prospektor.discovery import geocode
-from prospektor.discovery.categories import _key
 from prospektor.discovery.geocode import RegionNotFound
 from prospektor.interfaces.api_v2 import seams
 from prospektor.interfaces.api_v2.deps import DbSession, Org, require_scope
@@ -26,6 +25,7 @@ from prospektor.interfaces.api_v2.schemas.categories import (
 )
 from prospektor.pipeline.models import Place as PipelinePlace
 from prospektor.taxonomy.mapping import SHARED_FILE, load_mapping
+from prospektor.taxonomy.resolve import UnknownCategory, key, match
 from prospektor.taxonomy.tree import Taxonomy, load
 
 router = APIRouter(tags=["categories"])
@@ -44,14 +44,11 @@ class Index:
     def __init__(self, taxonomy: Taxonomy):
         self.taxonomy = taxonomy
         self.children: dict[str | None, list[str]] = {}
-        self.aliases: dict[str, list[str]] = {}
         self.keys: dict[str, str] = {}
         for category in taxonomy.all():
             self.children.setdefault(category.parent, []).append(category.id)
-            self.keys.setdefault(_key(category.label), category.id)
+            self.keys.setdefault(key(category.label), category.id)
             self.keys[category.id] = category.id
-            for word in category.synonyms:
-                self.aliases.setdefault(_key(word), []).append(category.id)
         self.sources: dict[str, list[str]] = {category_id: ["overture"] for category_id in taxonomy.ids()}
         for source in MAPPED_SOURCES:
             try:
@@ -73,22 +70,24 @@ class Index:
         )
 
     def search(self, text: str, limit: int) -> list[tuple[str, Match]]:
-        """Alias, exact or singular, stem prefix, then a fuzzy fallback. Best match first."""
-        key = _key(text)
+        """What a search for the same words would run first, then stem prefix, then a fuzzy fallback."""
+        typed = key(text)
         found: dict[str, Match] = {}
-        for category_id in self.aliases.get(key, []):
-            found.setdefault(category_id, "alias")
-        for candidate in (key, key.removesuffix("s")):
-            if candidate in self.keys:
-                found.setdefault(self.keys[candidate], "exact")
-        if key:
+        try:
+            resolved, how = match(text, self.taxonomy)
+        except UnknownCategory:
+            resolved, how = [], "stem"
+        for category_id in resolved:
+            found.setdefault(category_id, "prefix" if how == "stem" else how)
+        if typed:
             starts = sorted(
-                (name for name in self.keys if name.startswith(key) or f"_{key}" in name), key=lambda name: (len(name), name)
+                (name for name in self.keys if name.startswith(typed) or f"_{typed}" in name),
+                key=lambda name: (len(name), name),
             )
             for name in starts:
                 found.setdefault(self.keys[name], "prefix")
-        if len(found) < limit and key:
-            for name, score, _ in process.extract(key, list(self.keys), limit=limit):
+        if len(found) < limit and typed:
+            for name, score, _ in process.extract(typed, list(self.keys), limit=limit):
                 if score >= _FUZZY_SCORE:
                     found.setdefault(self.keys[name], "fuzzy")
         return list(found.items())[:limit]

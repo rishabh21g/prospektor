@@ -67,11 +67,14 @@ async def resolve_region(session: AsyncSession, params: SearchParams, geocoder: 
     return geocode.region_of(params.region, params.radius_km, await resolve_place(session, params.region, geocoder))
 
 
+def requested_categories(params: SearchParams) -> str:
+    """`category` and `categories` as one text: what the estimate counts is what the worker's plan resolves."""
+    return ",".join([*([params.category] if params.category else []), *(params.categories or [])])
+
+
 def category_ids(params: SearchParams, taxonomy: Taxonomy) -> list[str]:
     """Raises UnknownCategory, for an id as for free text."""
-    if params.categories:
-        return [found for category in params.categories for found in resolve_categories(category, taxonomy)]
-    return resolve_categories(params.category or "", taxonomy)
+    return resolve_categories(requested_categories(params), taxonomy)
 
 
 def cost_lines(params: SearchParams, costs: credits.Costs) -> list[CostLine]:
