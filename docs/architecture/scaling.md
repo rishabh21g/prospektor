@@ -36,8 +36,8 @@ docker compose up -d --scale worker-crawl=3      # three crawl processes
 | Service | Concurrency variable (`.env`) | Default | What limits it |
 | --- | --- | --- | --- |
 | `worker-search` | `PROSPEKTOR_SEARCH_CONCURRENCY` | 4 | Memory: `resolve` reads the lake with DuckDB, at most `PROSPEKTOR_SEARCH_HEAVY_CONCURRENCY` (2) at once per process |
-| `worker-crawl` | `PROSPEKTOR_CRAWL_CONCURRENCY` | 6 | Network and politeness: one request per domain per second across all crawl workers |
-| `worker-enrich` | `PROSPEKTOR_ENRICH_CONCURRENCY` (enrich), `PROSPEKTOR_SYNC_CONCURRENCY` (sync) | 6, 2 | Provider rate limits, held fleet-wide in Redis, so more replicas never exceed a provider's limit |
+| `worker-crawl` | `PROSPEKTOR_CRAWL_CONCURRENCY` | 16 | Network and politeness: one request per domain per second across all crawl workers |
+| `worker-enrich` | `PROSPEKTOR_ENRICH_CONCURRENCY` (enrich), `PROSPEKTOR_SYNC_CONCURRENCY` (sync) | 8, 2 | Provider rate limits, held fleet-wide in Redis, so more replicas never exceed a provider's limit |
 | `scheduler` | `PROSPEKTOR_SCHEDULED_CONCURRENCY` | 2 | Always one replica |
 
 The [fairness windows](./queues-and-workers.md#fairness-between-organisations) cap how much one
@@ -48,6 +48,21 @@ enrich tasks. More crawl capacity than 80 speeds up one organisation's search on
 **Run exactly one scheduler.** A second one waits behind the leader lock and does nothing until the
 first stops, so it costs memory and buys only a faster takeover. `compose.yml` pins
 `replicas: 1`.
+
+## Sizing
+
+A crawl waits on the network, not the CPU: one site at a time is spaced by the politeness delay, so
+speed comes from crawling many sites at once. Raise `PROSPEKTOR_CRAWL_CONCURRENCY` first, then the
+enrich queue; search work is memory-bound and grows last.
+
+| Machine | Crawl | Enrich, sync | Search | API workers | Crawl memory | Also set |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 vCPU / 4 GB (the defaults) | 16 | 8, 2 | 4 | 1 | 512M | |
+| 4 vCPU / 8 GB | 32 | 12, 3 | 6 | 2 | 768M | `PROSPEKTOR_CRAWL_ORG_WINDOW=32` |
+| 8 vCPU / 16 GB, or a laptop with 10 cores / 24 GB | 48 | 16, 4 | 8 | 2 | 1G | `PROSPEKTOR_CRAWL_ORG_WINDOW=48`, `PROSPEKTOR_WORKER_ENRICH_MEMORY=512M` |
+
+One organisation's search keeps at most `PROSPEKTOR_CRAWL_ORG_WINDOW` crawl tasks queued, so raise it
+with the crawl concurrency, or one search cannot use the extra capacity.
 
 ## Postgres connections
 

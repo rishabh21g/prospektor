@@ -164,8 +164,8 @@ not charge sets them all to `0`. A search keeps the costs in force when it was s
 | Variable | Default | Used by | Meaning |
 |---|---|---|---|
 | `PROSPEKTOR_SEARCH_CONCURRENCY` | `4` | worker-search | Tasks in flight on the `search` queue (passed on as `PROSPEKTOR_WORKER_CONCURRENCY`). |
-| `PROSPEKTOR_CRAWL_CONCURRENCY` | `6` | worker-crawl | Sites crawled at once. |
-| `PROSPEKTOR_ENRICH_CONCURRENCY` | `6` | worker-enrich | Tasks in flight on the `enrich` queue (passed on as `PROSPEKTOR_WORKER_CONCURRENCY`). |
+| `PROSPEKTOR_CRAWL_CONCURRENCY` | `16` | worker-crawl | Sites crawled at once. |
+| `PROSPEKTOR_ENRICH_CONCURRENCY` | `8` | worker-enrich | Tasks in flight on the `enrich` queue (passed on as `PROSPEKTOR_WORKER_CONCURRENCY`). |
 | `PROSPEKTOR_SYNC_CONCURRENCY` | `2` | worker-enrich | Tasks in flight on the `sync` queue: exports and CRM pushes. |
 | `PROSPEKTOR_SCHEDULED_CONCURRENCY` | `2` | scheduler | Scheduled jobs run at once. |
 | `PROSPEKTOR_WORKER_CONCURRENCY` | `16` | worker-search, worker-enrich | The per-process setting the two variables above map to, when a service runs on its own. |
@@ -183,8 +183,8 @@ not charge sets them all to `0`. A search keeps the costs in force when it was s
 | `PROSPEKTOR_RECONCILE_INTERVAL_S` | `30` | scheduler | How often the reconciler runs. |
 | `PROSPEKTOR_ER_<NAME>` | see code | worker-search | Entity-resolution thresholds, for tuning: `NEAR_KM` (0.25), `FAR_KM` (2.0), `NAME_SIMILARITY` (90), `ADDRESS_NAME_SIMILARITY` (80), `MAX_CLUSTER_SPAN_KM` (0.5), `MAX_BLOCK` (200), `SHARED_HOST_MIN_LEADS` (5), `SHARED_HOST_NAME_SIMILARITY` (50). |
 
-The defaults fit a 4 GB machine. On a bigger one, raise the concurrency and the memory limits together;
-see [Scaling](../architecture/scaling.md).
+The defaults fit a 2 vCPU / 4 GB machine. On a bigger one, raise the concurrency and the memory limits
+together; [Scaling](../architecture/scaling.md#sizing) has a table per machine size.
 
 ## Places lake
 
@@ -196,7 +196,7 @@ Off by default.
 | `PROSPEKTOR_LAKE_SOURCES` | empty | scheduler | Bulk sources to ingest, comma-separated: `alltheplaces`, `foursquare_os`. Empty: none; searches read Overture alone. |
 | `PROSPEKTOR_LAKE_COUNTRIES` | empty | scheduler | Two-letter country codes to ingest, comma-separated. |
 | `PROSPEKTOR_LAKE_MIN_FREE_GB` | `10` | scheduler | An ingest stops, to retry the next day, with less than this free on the lake's disk. |
-| `PROSPEKTOR_LAKE_CACHE_DIR` | `/cache/lake` | worker-search, scheduler | Where the lake and the Overture region extracts live. Both services must mount the same volume. |
+| `PROSPEKTOR_LAKE_CACHE_DIR` | `/cache/lake` | worker-search, scheduler, api | Where the lake and the Overture region extracts live. All three mount the same volume; `api` reads it to count the businesses of an estimate. |
 | `PROSPEKTOR_FOURSQUARE_OS_TOKEN` | empty | scheduler | For `foursquare_os`: a Hugging Face read token of an account that accepted the dataset's terms. |
 | `PROSPEKTOR_OVERTURE_RELEASE` | the newest | worker-search, api | Pins an Overture release by its name in Overture's catalog. Unset: the newest, checked once a day. |
 | `PROSPEKTOR_DUCKDB_MEMORY_LIMIT` | `384MB` (extracts), `768MB` (lake queries) | worker-search, scheduler | DuckDB's memory cap. |
