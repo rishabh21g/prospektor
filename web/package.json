@@ -1,7 +1,7 @@
 {
   "name": "prospektor-web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "dev": "next dev --port 3220",
     "dev:mock": "PROSPEKTOR_WEB_V2=1 PROSPEKTOR_API_MOCK=1 next dev --port 3220",
