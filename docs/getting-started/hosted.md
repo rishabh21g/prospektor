@@ -92,7 +92,7 @@ tools the server's operator has set up are listed. See [integrations](../integra
 
 | Page | What you do there |
 |---|---|
-| Data sources | See the sources every search draws on, and add your own key for a source that runs on one (Google Places, for example). Keys are tested with one request, stored encrypted and never shown again. You can cap requests per search and per month. |
+| Data sources | See the sources every search draws on, and add your own key for a source that runs on one (Google Places, for example). Keys are tested with one request, stored encrypted and never shown again. Apollo takes no key: link it to your Apollo connection from Integrations. You can cap requests per search and per month. |
 | Suppression list | Add emails or domains, import a CSV or text file (up to 10 MB), and check whether a value is on the list. A domain leaves out every address on it. Entries are stored hashed. Only admins can import or remove entries. |
 | Usage and credits | Credits used per day, what used them, and the credit ledger. |
 | API keys | Create keys for your own code (admins and owners). See below. |

@@ -62,6 +62,7 @@ const iso = (at: number) => new Date(at).toISOString()
 const RANK: Record<Role, number> = { member: 0, admin: 1, owner: 2 }
 
 const HUBSPOT: Provider = { name: 'hubspot', label: 'HubSpot', auth_kinds: ['oauth2'], capabilities: ['push'], secret_fields: [], acknowledgement: null }
+const APOLLO: Provider = { name: 'apollo', label: 'Apollo', auth_kinds: ['oauth2'], capabilities: ['push'], secret_fields: [], acknowledgement: null }
 
 // Webhook targets: Clay and the generic signed webhook (Zapier, n8n, Make), both on by default.
 const CLAY: Provider = { name: 'clay', label: 'Clay', auth_kinds: ['webhook_url'], capabilities: ['push'], secret_fields: [], acknowledgement: null }
@@ -82,7 +83,7 @@ function pasted(caller: Who, provider: string, body: Record<string, unknown>): C
 }
 // End of webhook targets.
 
-const offered = (): Provider[] => (['1', 'true', 'yes'].includes((process.env.PROSPEKTOR_MOCK_NO_INTEGRATIONS ?? '').toLowerCase()) ? [] : [HUBSPOT, CLAY, WEBHOOK])
+const offered = (): Provider[] => (['1', 'true', 'yes'].includes((process.env.PROSPEKTOR_MOCK_NO_INTEGRATIONS ?? '').toLowerCase()) ? [] : [HUBSPOT, APOLLO, CLAY, WEBHOOK])
 
 export const SOURCE_FIELDS = [
   'prospektor_id', 'lead_id', 'search_id', 'lead_url', 'name', 'category', 'website', 'domain', 'address', 'locality', 'postcode', 'region',
@@ -145,10 +146,15 @@ function need(caller: Who, role: Role) {
 
 const notFound = () => new MockError(404, 'not_found', 'Not found.')
 
-function connection(caller: Who, at: number, label: string, account: string, status: Connection['status'] = 'active'): Connection {
+const SCOPES: Record<string, string[]> = {
+  hubspot: ['crm.objects.companies.write', 'crm.objects.contacts.write'],
+  apollo: ['accounts_create', 'contacts_create', 'organizations_enrich', 'mixed_people_api_search', 'people_match'],
+}
+
+function connection(caller: Who, at: number, label: string, account: string, status: Connection['status'] = 'active', provider = 'hubspot'): Connection {
   return {
-    id: nextId('conn'), provider: 'hubspot', label, auth_kind: 'oauth2', status, capabilities: ['push'],
-    external_account_id: account, external_account_name: label, scopes: ['crm.objects.companies.write', 'crm.objects.contacts.write'],
+    id: nextId('conn'), provider, label, auth_kind: 'oauth2', status, capabilities: ['push'],
+    external_account_id: account, external_account_name: label, scopes: SCOPES[provider] ?? [],
     credentials_hint: null, settings: { contact_policy: 'role_contact' }, last_validated_at: iso(at), last_used_at: null,
     last_error_code: status === 'needs_reauth' ? 'auth_expired' : null, last_error_at: status === 'needs_reauth' ? iso(at) : null,
     created_by: caller.userId, created_at: iso(at), disconnected_at: null,
@@ -184,7 +190,8 @@ function orgState(caller: Who): OrgState {
     const now = Date.now()
     const main = { ...connection(caller, now - 21 * DAY, 'Harbourline CRM', '48211907'), last_used_at: iso(now - 2 * DAY) }
     const sandbox = connection(caller, now - 9 * DAY, 'Harbourline Sandbox', '50117344', 'needs_reauth')
-    org.connections.push(main, sandbox)
+    const apollo = connection(caller, now - 5 * DAY, 'Harbourline Apollo', 'jo@harbourline.example', 'active', 'apollo')
+    org.connections.push(main, sandbox, apollo)
     for (const made of org.connections) org.mappings.set(made.id, defaultMappings())
     // Oldest first, so the list (newest first) ends with the plain ones and "Show older" has something to show.
     for (let back = 26; back >= 4; back -= 1) org.runs.push(pastRun(org, caller, main.id, now - back * DAY, { created: 20 + back, updated: back % 5, skipped: back % 3 }))
@@ -423,9 +430,9 @@ function oauthStart(caller: Who, org: OrgState, provider: string, query: URLSear
     return back({ connection_id: found.id })
   }
   const account = '61204418'
-  let found = org.connections.find((entry) => entry.external_account_id === account && entry.status !== 'disconnected')
+  let found = org.connections.find((entry) => entry.provider === provider && entry.external_account_id === account && entry.status !== 'disconnected')
   if (!found) {
-    found = connection(caller, Date.now(), 'Acme CRM', account)
+    found = connection(caller, Date.now(), provider === 'apollo' ? 'Acme Apollo' : 'Acme CRM', account, 'active', provider)
     org.connections.push(found)
     org.mappings.set(found.id, defaultMappings())
   }
@@ -448,6 +455,12 @@ function checkMappings(sent: unknown): Mapping[] {
     }
   }
   return (sent as Mapping[]).map((entry, position) => ({ ...entry, is_default: false, position }))
+}
+
+/** One of the caller's connections, for the sources a connection is linked to. */
+export function connectionOf(token: string | undefined, id: string): Connection | undefined {
+  if (offered().length === 0) return undefined
+  return orgState(who(token)).connections.find((entry) => entry.id === id)
 }
 
 /** Answers an integrations route, or returns null for the route to try elsewhere. */

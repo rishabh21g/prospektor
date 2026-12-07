@@ -18,9 +18,9 @@ describe('the mock integrations endpoints', () => {
     token = login({ email: DEMO_EMAIL, password: DEMO_PASSWORD })
   })
 
-  it('offers HubSpot, Clay and the generic webhook, with one working connection and one that needs reconnecting', () => {
-    expect(call<{ data: { name: string }[] }>('GET', 'integrations').data.map((provider) => provider.name)).toEqual(['hubspot', 'clay', 'webhook'])
-    expect(connections().map((connection) => connection.status).sort()).toEqual(['active', 'needs_reauth'])
+  it('offers HubSpot, Apollo, Clay and the generic webhook, with working HubSpot and Apollo connections and one that needs reconnecting', () => {
+    expect(call<{ data: { name: string }[] }>('GET', 'integrations').data.map((provider) => provider.name)).toEqual(['hubspot', 'apollo', 'clay', 'webhook'])
+    expect(connections().map((connection) => `${connection.provider} ${connection.status}`).sort()).toEqual(['apollo active', 'hubspot active', 'hubspot needs_reauth'])
   })
 
   it('connects a pasted webhook, showing only the end of its URL, and refuses one that is not https', () => {

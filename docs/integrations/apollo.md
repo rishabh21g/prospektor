@@ -121,7 +121,10 @@ To turn it on:
    `organizations_enrich`, `mixed_people_api_search`, `people_match`. A pasted key must be a master
    key for the people search.
 2. Connect Apollo under **Integrations**.
-3. Link the source to that connection and turn it on, under **Settings → Data sources** or:
+3. Link the source to that connection and turn it on. In the dashboard, an admin opens
+   **Settings → Data sources** and presses **Use my Apollo connection** on the Apollo row: with one
+   working Apollo connection that links it and turns it on; with several, a dialog asks which one.
+   Without a connection the row links to **Integrations** instead. Or call the API:
 
    ```sh
    curl -X PATCH https://leads.example.com/api/v2/sources/apollo \
@@ -133,5 +136,5 @@ To turn it on:
 4. Name it in a search: `"sources": ["apollo"]`. A cap must apply, from the source's settings or the
    search's `source_budgets.apollo`.
 
-Removing the source's link (`DELETE /api/v2/sources/apollo/credentials`) turns it off without
-disconnecting the push connection.
+Removing the source's link (**Remove** on the Apollo row, or
+`DELETE /api/v2/sources/apollo/credentials`) turns it off without disconnecting the push connection.
