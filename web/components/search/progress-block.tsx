@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CaretDown, Check } from '@phosphor-icons/react'
+import { CaretDown, Check, EnvelopeSimple, Globe, Phone, Storefront } from '@phosphor-icons/react'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/wensity/table'
 import { SourceSwatch } from '@/components/leads/source-tag'
 import { CARD } from '@/components/shell/states'
@@ -192,10 +192,10 @@ export function ProgressBlock({ search, words, running, connection, current, fet
             live
             label="Found so far"
             stats={[
-              { label: 'Businesses', value: progress.leads, caption: 'so far', flag: true },
-              { label: 'With website', value: progress.with_website },
-              { label: 'With email', value: progress.with_email },
-              { label: 'With phone', value: progress.with_phone },
+              { label: 'Businesses', icon: Storefront, value: progress.leads, caption: 'so far', flag: true },
+              { label: 'With website', icon: Globe, value: progress.with_website },
+              { label: 'With email', icon: EnvelopeSimple, value: progress.with_email },
+              { label: 'With phone', icon: Phone, value: progress.with_phone },
             ]}
           />
           <p className="text-ink-2">

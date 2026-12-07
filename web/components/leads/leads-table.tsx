@@ -6,6 +6,7 @@
 
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { CalendarBlank, EnvelopeSimple, Globe, MapPin, Phone, Stack, Storefront, Target, type Icon } from '@phosphor-icons/react'
 import { PixelGrid, type Mark } from '@/components/settings/look'
 import { dimmed, RefreshBar } from '@/components/shell/pending'
 import { Button } from '@/components/wensity/button'
@@ -26,6 +27,7 @@ export type ColumnId = 'email' | 'phone' | 'website' | 'place' | 'score' | 'sour
 interface Column {
   id: ColumnId
   label: string
+  icon: Icon
   /** A share of the room left after the fixed columns, or a fixed width in px. */
   grow?: number
   fixed?: number
@@ -37,13 +39,13 @@ interface Column {
 
 /** In the order they are dropped last to first when the table is narrow. */
 export const COLUMNS: Column[] = [
-  { id: 'email', label: 'Email', grow: 1.5, min: 230 },
-  { id: 'phone', label: 'Phone', grow: 1.15, min: 220 },
-  { id: 'website', label: 'Website', grow: 0.9, min: 150 },
-  { id: 'place', label: 'Place', grow: 0.8, min: 130 },
-  { id: 'score', label: 'Score', fixed: 96, min: 96, sort: 'score' },
-  { id: 'sources', label: 'Sources', fixed: 84, min: 84, optional: true },
-  { id: 'found', label: 'Found', fixed: 112, min: 112, sort: 'created_at', optional: true },
+  { id: 'email', label: 'Email', icon: EnvelopeSimple, grow: 1.5, min: 230 },
+  { id: 'phone', label: 'Phone', icon: Phone, grow: 1.15, min: 220 },
+  { id: 'website', label: 'Website', icon: Globe, grow: 0.9, min: 150 },
+  { id: 'place', label: 'Place', icon: MapPin, grow: 0.8, min: 130 },
+  { id: 'score', label: 'Score', icon: Target, fixed: 96, min: 96, sort: 'score' },
+  { id: 'sources', label: 'Sources', icon: Stack, fixed: 84, min: 84, optional: true },
+  { id: 'found', label: 'Found', icon: CalendarBlank, fixed: 112, min: 112, sort: 'created_at', optional: true },
 ]
 
 const SELECT = 52
@@ -231,7 +233,7 @@ const Row = memo(function Row({ lead, height, columns, stacked, running, open, h
         onKeyDown={(event) => (shift.current = event.shiftKey)}
       >
         <span className="pointer-events-none flex justify-center [&>*]:pointer-events-auto">
-          <Checkbox checked={selected} onCheckedChange={(next) => onToggle(lead.id, next, shift.current)} aria-label={`Select ${lead.name}`} checkboxSize="sm" tabIndex={-1} />
+          <Checkbox checked={selected} onCheckedChange={(next) => onToggle(lead.id, next, shift.current)} aria-label={`Select ${lead.name}`} checkboxSize="sm" fullWidth={false} tabIndex={-1} />
         </span>
       </TableCell>
       <TableCell className={CELL}>
@@ -276,6 +278,7 @@ function SelectLoaded({ store, ids }: { store: SelectionStore; ids: readonly str
       onCheckedChange={() => store.set((current) => (current.mode === 'filter' ? NOTHING : toggleLoaded(current, ids)))}
       aria-label="Select every business loaded"
       checkboxSize="sm"
+      fullWidth={false}
     />
   )
 }
@@ -452,14 +455,17 @@ export function LeadsTable(props: LeadsTableProps) {
   }
 
   const direction = (key?: LeadSortKey) => (key && sort === key ? 'asc' : key && sort === `-${key}` ? 'desc' : null)
-  const head = (column: { sort?: LeadSortKey; label: string }) => (
+  const head = (column: { sort?: LeadSortKey; label: string; icon: Icon }) => (
     <TableHead
       sortable={Boolean(column.sort)}
       sortDirection={direction(column.sort)}
       onSort={column.sort ? () => onSort(column.sort!) : undefined}
       className={cn(HEAD, direction(column.sort) && 'text-ink after:hidden [&_svg]:text-flag')}
     >
-      {column.label}
+      <span className="inline-flex items-center gap-1.5">
+        <column.icon aria-hidden="true" className="size-3.5 shrink-0" />
+        {column.label}
+      </span>
     </TableHead>
   )
 
@@ -468,7 +474,7 @@ export function LeadsTable(props: LeadsTableProps) {
       <SelectionNotes store={store} ids={ids} hasMore={hasMore} total={total} />
 
       {/* Takes no room, and stays in view with the column headers however far the page has scrolled. */}
-      <div className="sticky top-[var(--sticky-top,0px)] z-20 h-0">
+      <div className="sticky top-[var(--sticky-top,0px)] z-30 h-0">
         <RefreshBar active={stale} label="Updating the list" />
       </div>
 
@@ -488,21 +494,22 @@ export function LeadsTable(props: LeadsTableProps) {
             <col key={index} style={{ width: value }} />
           ))}
         </colgroup>
-        <TableHeader className="sticky top-[var(--sticky-top,0px)] z-10 border-0 bg-paper">
+        <TableHeader className="sticky top-[var(--sticky-top,0px)] z-20 border-0 bg-paper">
           <TableRow className="border-0 hover:bg-transparent">
             <TableHead className={cn(HEAD, 'pr-0 text-center')}>
               <span className="flex justify-center">
                 <SelectLoaded store={store} ids={ids} />
               </span>
             </TableHead>
-            {head({ sort: 'name', label: 'Business' })}
+            {head({ sort: 'name', label: 'Business', icon: Storefront })}
             {shown.map((column) => (
               <Fragment key={column.id}>{head(column)}</Fragment>
             ))}
           </TableRow>
         </TableHeader>
 
-        <TableBody ref={body} className={dimmed(stale)}>
+        {/* isolate: chips inside the rows carry their own z-index, and must stay under the sticky header. */}
+        <TableBody ref={body} className={cn('isolate', dimmed(stale))}>
           <Spacer height={before} span={span} />
           {items.map((item) => {
             const lead = rows[item.index]
