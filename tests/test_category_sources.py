@@ -80,3 +80,17 @@ def test_a_foursquare_label_below_a_mapped_one_maps_to_its_ancestor():
 
 def test_an_alltheplaces_tag_with_several_values_maps_each():
     assert load_mapping("alltheplaces").canonical(["amenity=cafe;restaurant"]) == ["restaurant", "cafe"]
+
+
+@pytest.mark.parametrize(
+    ("source", "category", "canonical"),
+    [
+        ("foursquare_os", "Business and Professional Services > Home Improvement Service > Roofer", "roofing"),
+        ("foursquare_os", "Business and Professional Services > Home Improvement Service > Heating, Ventilating and Air Conditioning Contractor", "hvac_service"),
+        ("foursquare_os", "Business and Professional Services > Home Improvement Service > Painter", "painting"),
+        ("alltheplaces", "craft=roofer", "roofing"),
+        ("alltheplaces", "craft=hvac", "hvac_service"),
+    ],
+)
+def test_the_open_sources_know_the_common_trades(source, category, canonical):
+    assert load_mapping(source).canonical([category]) == [canonical]
