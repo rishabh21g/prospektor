@@ -14,8 +14,10 @@ import { Button } from '@/components/wensity/button'
 import { Checkbox } from '@/components/wensity/checkbox'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/wensity/dialog'
 import { Input } from '@/components/wensity/input'
+import { Select } from '@/components/wensity/select'
 import { Switch } from '@/components/wensity/switch'
 import { ApiError } from '@/lib/api-error'
+import { useConnections } from '@/lib/client/queries/integrations'
 import { useSession } from '@/lib/client/queries/session'
 import { flatMembers, useMembers } from '@/lib/client/queries/settings'
 import {
@@ -30,7 +32,9 @@ import {
 } from '@/lib/client/queries/sources'
 import { count, day } from '@/lib/format'
 import { askWords, atLeast, reasonWords } from '@/lib/settings'
+import { INTEGRATIONS_HREF, linkStateWords, linkableConnections, linkedConnection, usesConnection } from '@/lib/source-links'
 import { ATTRIBUTION_HREF, STATE_WORDS, capText, capsFrom, groupOf, hasKey, hasSearchCap, needsAcceptance, purgeRunning, stateOf, statementParts, type CapKey, type CapText } from '@/lib/sources'
+import type { Connection } from '@/lib/types/integrations'
 import type { Source } from '@/lib/types/sources'
 import { Confirm } from './confirm'
 import { AdminsOnly, Group, Problem, QueryError, RowsSkeleton, Saved, SettingsPage, useActionFailed } from './section'
@@ -64,25 +68,37 @@ function Row({ source, tag, state, children }: { source: Source; tag?: React.Rea
   )
 }
 
-/** The statement an owner accepts, in the API's words, then the key. The key lives in this dialog's state only. */
-function SetupDialog({ source, open, onClose }: { source: Source; open: boolean; onClose: () => void }) {
+/** The statement an owner accepts, in the API's words, then the key. The key lives in this dialog's state only.
+    With `connections`, the source takes no key: the second step links it to one of them. */
+function SetupDialog({ source, open, onClose, connections }: { source: Source; open: boolean; onClose: () => void; connections?: Connection[] }) {
   const { role, user } = useSession()
   const members = useMembers(open)
   const acknowledge = useAcknowledgeSource(source.name)
   const save = useSaveSourceKey(source.name)
+  const link = useUpdateSource(source.name)
   const [ticked, setTicked] = useState(false)
   const [key, setKey] = useState('')
+  const [chosen, setChosen] = useState<string | null>(null)
   const statement = statementParts(source.acknowledgement.text)
   const accepting = needsAcceptance(source)
   const owners = flatMembers(members.data).filter((member) => member.role === 'owner').map((member) => member.name || member.email)
-  const busy = acknowledge.isPending || save.isPending
+  const busy = acknowledge.isPending || save.isPending || link.isPending
+  const connectionId = chosen ?? connections?.[0]?.id ?? null
 
   function close() {
     setTicked(false)
     setKey('')
+    setChosen(null)
     acknowledge.reset()
     save.reset()
+    link.reset()
     onClose()
+  }
+
+  function accepted() {
+    setTicked(false)
+    // A source already linked needed only the new statement.
+    if (connections && hasKey(source)) close()
   }
 
   const keyProblem = save.error instanceof ApiError ? (save.error.fields['credentials.api_key'] ?? reasonWords(save.error)) : save.isError ? reasonWords(save.error) : null
@@ -94,11 +110,11 @@ function SetupDialog({ source, open, onClose }: { source: Source; open: boolean;
           <form
             onSubmit={(event) => {
               event.preventDefault()
-              if (ticked && !busy && source.acknowledgement.version) acknowledge.mutate(source.acknowledgement.version, { onSuccess: () => setTicked(false) })
+              if (ticked && !busy && source.acknowledgement.version) acknowledge.mutate(source.acknowledgement.version, { onSuccess: accepted })
             }}
           >
             <DialogHeader>
-              <DialogTitle>Before you add a key for {source.label}</DialogTitle>
+              <DialogTitle>{connections ? `Before you link ${source.label}` : `Before you add a key for ${source.label}`}</DialogTitle>
               <DialogDescription>Read this first. Only an organisation owner can accept it.</DialogDescription>
             </DialogHeader>
             <DialogBody className="space-y-4">
@@ -126,6 +142,41 @@ function SetupDialog({ source, open, onClose }: { source: Source; open: boolean;
                   Accept and continue
                 </Button>
               ) : null}
+            </DialogFooter>
+          </form>
+        ) : connections ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (connectionId && !busy) link.mutate({ connection_id: connectionId, enabled: true }, { onSuccess: close })
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Use your {source.label} connection</DialogTitle>
+              <DialogDescription>Searches that name {source.label} will use this connection, and your {source.label} credits.</DialogDescription>
+            </DialogHeader>
+            <DialogBody className="space-y-4">
+              {connections.length > 1 ? (
+                <Select label="Connection" options={connections.map((entry) => ({ value: entry.id, label: entry.label }))} value={connectionId} onValueChange={setChosen} />
+              ) : connections.length === 1 ? (
+                <p className="text-ink-2">{connections[0].label}</p>
+              ) : (
+                <p className="text-ink-2">
+                  No working {source.label} connection.{' '}
+                  <Link href={INTEGRATIONS_HREF} className={LINK}>
+                    Connect {source.label} in Integrations
+                  </Link>
+                </p>
+              )}
+              {link.isError ? <Problem>{reasonWords(link.error)}</Problem> : null}
+            </DialogBody>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={close} disabled={busy}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!connectionId} loading={link.isPending}>
+                Use this connection
+              </Button>
             </DialogFooter>
           </form>
         ) : (
@@ -336,6 +387,96 @@ function OwnKeyRow({ source, canManage }: { source: Source; canManage: boolean }
   )
 }
 
+/** A source on the organisation's connection under Integrations (Apollo): linked to it, not given a key. */
+function LinkedRow({ source, canManage }: { source: Source; canManage: boolean }) {
+  const update = useUpdateSource(source.name)
+  const remove = useDeleteSourceKey(source.name)
+  const connections = useConnections(canManage)
+  const failed = useActionFailed()
+  const [setup, setSetup] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const state = stateOf(source)
+  const usable = linkableConnections(source, connections.data)
+  const linked = linkedConnection(source, connections.data)
+  const reconnect = source.connection?.status === 'needs_reauth'
+
+  /** One working connection and nothing to accept: linked in one click. */
+  function start() {
+    if (!needsAcceptance(source) && usable.length === 1) {
+      update.mutate({ connection_id: usable[0].id, enabled: true }, { onError: (error) => failed(`${source.label} was not linked`, error) })
+    } else setSetup(true)
+  }
+
+  const connectLink = (
+    <Link href={INTEGRATIONS_HREF} className={LINK}>
+      Connect {source.label} in Integrations
+    </Link>
+  )
+
+  return (
+    <Row source={source} state={linkStateWords(source)}>
+      {canManage ? (
+        <div className="space-y-4">
+          {state === 'needs_acceptance' && hasKey(source) ? <p className="text-caution">The statement for this source changed. It is stopped until an owner accepts the new one.</p> : null}
+          {reconnect ? (
+            <Problem>
+              {source.label} asks to be reconnected.{' '}
+              <Link href={INTEGRATIONS_HREF} className={LINK}>
+                Reconnect it in Integrations
+              </Link>
+            </Problem>
+          ) : null}
+          {!hasKey(source) || state === 'needs_acceptance' ? (
+            connections.isPending ? null : usable.length > 0 || state === 'needs_acceptance' ? (
+              <Button onClick={start} loading={update.isPending}>
+                {state === 'needs_acceptance' && hasKey(source) ? 'Read the statement' : `Use my ${source.label} connection`}
+              </Button>
+            ) : (
+              <p className="text-ink-2">Connect {source.label} first, then come back to link it. {connectLink}</p>
+            )
+          ) : (
+            <>
+              <Switch
+                label={`Use ${source.label} in searches that ask for it`}
+                description="A search uses this source only when it is switched on for that search too."
+                checked={source.enabled}
+                disabled={update.isPending}
+                onCheckedChange={(on) => update.mutate({ enabled: on }, { onError: (error) => failed('The source was not changed', error) })}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-ink-2">Linked to {linked ? linked.label : `your ${source.label} connection`}</span>
+                {usable.length > 1 ? (
+                  <Button variant="outline" size="sm" onClick={() => setSetup(true)}>
+                    Change
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={() => { remove.reset(); setRemoving(true) }}>
+                  Remove
+                </Button>
+              </div>
+              <Caps key={JSON.stringify(source.settings)} source={source} />
+            </>
+          )}
+          {hasKey(source) || source.acknowledgement.acknowledged_at ? <Purge source={source} /> : null}
+        </div>
+      ) : null}
+      <SetupDialog source={source} open={setup} onClose={() => setSetup(false)} connections={usable} />
+      <Confirm
+        open={removing}
+        onClose={() => setRemoving(false)}
+        title={`Unlink ${source.label}?`}
+        confirmLabel="Remove"
+        destructive
+        pending={remove.isPending}
+        problem={remove.isError ? reasonWords(remove.error) : null}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => setRemoving(false) })}
+      >
+        <p>The source lets go of the connection and is turned off. The connection stays under Integrations, and what the source already fetched stays until you purge it.</p>
+      </Confirm>
+    </Row>
+  )
+}
+
 /** Data sources. Everyone can read it; admins manage keys and caps; an owner accepts a statement. */
 export function SourceSettings() {
   const { role } = useSession()
@@ -381,7 +522,7 @@ export function SourceSettings() {
             <Group legend="contour" title="Sources that use your own key" hint="Data from your own keys is stored for your organisation only.">
               <ul>
                 {ownKey.map((source) => (
-                  <OwnKeyRow key={source.name} source={source} canManage={canManage} />
+                  usesConnection(source) ? <LinkedRow key={source.name} source={source} canManage={canManage} /> : <OwnKeyRow key={source.name} source={source} canManage={canManage} />
                 ))}
               </ul>
             </Group>

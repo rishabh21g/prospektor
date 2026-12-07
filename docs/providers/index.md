@@ -60,7 +60,7 @@ The sources that take an organisation's key:
 | --- | --- | --- |
 | `google_places` | `PUT /api/v2/sources/google_places/credentials` | An owner accepts its terms statement |
 | `prospeo` | `PUT /api/v2/sources/prospeo/credentials` | The operator takes it off the kill switch |
-| `apollo` | The organisation's Apollo connection under **Integrations** | Connected, then linked with `PATCH /api/v2/sources/apollo` |
+| `apollo` | The organisation's Apollo connection under **Integrations** | Connected, then linked with **Use my Apollo connection** under **Settings → Data sources**, or `PATCH /api/v2/sources/apollo` with its `connection_id` |
 
 A source on an organisation's key runs only when a search names it in `sources` and a cap is set,
 either on the organisation (`max_calls_per_search`, `max_usd_per_search`, `max_calls_per_month`) or

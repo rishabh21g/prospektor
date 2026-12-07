@@ -18,4 +18,6 @@ export interface SourceCaps {
 export interface SourcePatch {
   enabled?: boolean
   settings?: SourceCaps
+  /** Links a source that shares the organisation's connection (Apollo) to that connection. */
+  connection_id?: string
 }
