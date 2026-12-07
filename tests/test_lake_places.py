@@ -99,12 +99,12 @@ def test_a_single_overture_source_gives_the_candidates_overture_extract_gives(tm
 
 
 def test_a_broad_category_also_finds_a_place_that_names_only_its_narrow_one(tmp_path):
-    """The one intended difference: the local extract matches `basic_category` by name only, never through the tree."""
+    """Both match `basic_category` through the tree: ov-08 has no hierarchy, only its basic category."""
     v1, lake = both(tmp_path, ROWS)
     release = v1.release()
     expected = {lead.id for lead in v1.candidates(SYDNEY, release, ["health_care"], 0.0)}
     found = {lead.id for lead in lake.candidates(SYDNEY, release, ["health_care"], 0.0)}
-    assert found - expected == {"ov-08"} and expected <= found
+    assert found == expected and "ov-08" in found
 
 
 def test_the_region_is_extracted_on_the_first_search_and_local_afterwards(tmp_path):

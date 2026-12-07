@@ -155,7 +155,7 @@ def fixture_lake(root: Path, per_country: int = 30) -> tuple[Lake, dict[str, Fak
     return lake, connectors
 
 
-# One Overture place as the local pipeline's flat extract row (`fetch_region`'s 18 columns).
+# One Overture place as the local pipeline's flat extract row (`fetch_region`'s 19 columns).
 def overture_row(place_id: str, name: str | None, **fields) -> dict:
     row = {
         "id": place_id,
@@ -174,6 +174,7 @@ def overture_row(place_id: str, name: str | None, **fields) -> dict:
         "basic_category": "dental_clinic",
         "category": "dental_clinic",
         "hierarchy": ["health_care", "outpatient_care_facility", "dental_clinic"],
+        "alternates": None,
         "lng": 151.21,
         "lat": -33.87,
     }
@@ -184,7 +185,7 @@ _FLAT = {
     "id": "VARCHAR", "name": "VARCHAR", "confidence": "DOUBLE", "websites": "VARCHAR[]", "emails": "VARCHAR[]",
     "phones": "VARCHAR[]", "socials": "VARCHAR[]", "address": "VARCHAR", "locality": "VARCHAR",
     "postcode": "VARCHAR", "region": "VARCHAR", "country": "VARCHAR", "operating_status": "VARCHAR",
-    "basic_category": "VARCHAR", "category": "VARCHAR", "hierarchy": "VARCHAR[]", "lng": "DOUBLE", "lat": "DOUBLE",
+    "basic_category": "VARCHAR", "category": "VARCHAR", "hierarchy": "VARCHAR[]", "alternates": "VARCHAR[]", "lng": "DOUBLE", "lat": "DOUBLE",
     "brand": "VARCHAR", "brand_wikidata": "VARCHAR", "datasets": "VARCHAR[]",
 }  # fmt: skip
 
@@ -220,7 +221,7 @@ def write_overture_release(directory: Path, rows: list[dict]) -> str:
                    [{{'freeform': address, 'locality': locality, 'postcode': postcode, 'region': region,
                       'country': country}}] AS addresses,
                    operating_status, basic_category,
-                   {{'primary': category, 'hierarchy': hierarchy}} AS taxonomy,
+                   {{'primary': category, 'hierarchy': hierarchy, 'alternates': alternates}} AS taxonomy,
                    {{'xmin': lng, 'xmax': lng, 'ymin': lat, 'ymax': lat}} AS bbox,
                    {{'wikidata': brand_wikidata, 'names': {{'primary': brand}}}} AS brand,
                    list_transform(coalesce(datasets, ['meta']), d -> {{'dataset': d}}) AS sources

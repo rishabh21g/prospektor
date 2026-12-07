@@ -64,6 +64,7 @@ _PROJECTION = """
     basic_category,
     taxonomy.primary AS category,
     taxonomy.hierarchy AS hierarchy,
+    taxonomy.alternates AS alternates,
     bbox.xmin AS lng,
     bbox.ymin AS lat,
     brand.names.primary AS brand,

@@ -46,6 +46,26 @@ days; `lat,lng` with a radius skips the lookup), maps the category text to categ
 the lake release the search reads, so a retried task sees the same data. An unknown region or
 category fails the search with `region_not_found` or `unknown_category`.
 
+The category text is resolved by one resolver (`prospektor/taxonomy/resolve.py`), the same in local
+mode, in the worker, in the API's estimate and submit check, and first in `GET /categories`. Each
+comma-separated term is tried in this order, and the first step that matches wins:
+
+1. A synonym, a category id or a category label, ignoring case and accents, then with the last word
+   and then every word made singular: `Dentists` and `dentistry` are `dental_clinic`, `Cafés` is
+   `cafe`, `plumbers` is `plumbing`.
+2. The term split on `&`, `and`, `/`, `+` or `;`, each part resolved alone: `restaurants & bars`.
+   A label with `and` in it, such as `arts and entertainment`, matched in step 1 already.
+3. The term without words such as `contractor`, `company`, `firm`, `clinic` or `services`:
+   `roofing contractors` is `roofing`.
+4. Every category whose id has a word starting with the term's stem: `cleaning` is every kind of
+   cleaning service.
+
+A category includes everything beneath it in the tree: `health_care` reads dentists and doctors too.
+Each source is filtered with that expanded set: Overture by its hierarchy, its basic category and
+its alternate categories; Foursquare, AllThePlaces and Google Places through their mapping files
+(`prospektor/taxonomy/data/mappings/`), where a Foursquare label below a mapped one counts as a kind
+of it.
+
 ## discover
 
 Live sources, such as Google Places with the organisation's own key, are fetched one page per task.
