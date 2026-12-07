@@ -36,6 +36,8 @@ x-app-env: &app-env
   PROSPEKTOR_CREDITS_PER_ENRICH: ${PROSPEKTOR_CREDITS_PER_ENRICH:-}
   PROSPEKTOR_CREDITS_PER_DRAFT: ${PROSPEKTOR_CREDITS_PER_DRAFT:-}
   PROSPEKTOR_CREDITS_PAID_CALLS: ${PROSPEKTOR_CREDITS_PAID_CALLS:-}
+  # Crawl tasks one organisation may have queued: raise it with PROSPEKTOR_CRAWL_CONCURRENCY.
+  PROSPEKTOR_CRAWL_ORG_WINDOW: ${PROSPEKTOR_CRAWL_ORG_WINDOW:-20}
 
 x-db-urls:
   api: &db-api postgresql+psycopg://prospektor_api:${PROSPEKTOR_DB_API_PASSWORD:?set PROSPEKTOR_DB_API_PASSWORD}@postgres:5432/prospektor
@@ -119,7 +121,8 @@ services:
       PROSPEKTOR_AI_PRICES: ${PROSPEKTOR_AI_PRICES:-}
       PROSPEKTOR_ANTHROPIC_API_KEY: ${PROSPEKTOR_ANTHROPIC_API_KEY:-}
       PROSPEKTOR_OPENAI_API_KEY: ${PROSPEKTOR_OPENAI_API_KEY:-}
-    volumes: ["objects:/data/objects"]
+    # The places lake, read-only: an estimate counts the businesses a search already fetched.
+    volumes: ["objects:/data/objects", "lake-cache:/cache:ro"]
     expose: ["8220"]
     stop_grace_period: 30s
     deploy:
@@ -183,10 +186,10 @@ services:
       <<: *app-env
       PROSPEKTOR_ROLE: worker-crawl
       PROSPEKTOR_DATABASE_URL: *db-crawl
-      PROSPEKTOR_CRAWL_CONCURRENCY: ${PROSPEKTOR_CRAWL_CONCURRENCY:-6}
+      PROSPEKTOR_CRAWL_CONCURRENCY: ${PROSPEKTOR_CRAWL_CONCURRENCY:-16}
     stop_grace_period: 90s
     deploy:
-      resources: { limits: { memory: "${PROSPEKTOR_WORKER_CRAWL_MEMORY:-384M}" } }
+      resources: { limits: { memory: "${PROSPEKTOR_WORKER_CRAWL_MEMORY:-512M}" } }
 
   # The MX check, email finding and verification, scoring and the website stage when their keys are
   # set. On `sync` it builds export files and pushes to the customers' own tools.
@@ -197,7 +200,7 @@ services:
       <<: *app-env
       PROSPEKTOR_ROLE: worker-enrich
       PROSPEKTOR_DATABASE_URL: *db-worker
-      PROSPEKTOR_WORKER_CONCURRENCY: ${PROSPEKTOR_ENRICH_CONCURRENCY:-6}
+      PROSPEKTOR_WORKER_CONCURRENCY: ${PROSPEKTOR_ENRICH_CONCURRENCY:-8}
       PROSPEKTOR_SYNC_CONCURRENCY: ${PROSPEKTOR_SYNC_CONCURRENCY:-2}
       PROSPEKTOR_CREDENTIALS_KEYS: ${PROSPEKTOR_CREDENTIALS_KEYS:?set PROSPEKTOR_CREDENTIALS_KEYS}
       PROSPEKTOR_PUBLIC_ORIGIN: ${PROSPEKTOR_PUBLIC_ORIGIN:?set PROSPEKTOR_PUBLIC_ORIGIN to the site's https origin}
