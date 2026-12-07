@@ -223,7 +223,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
     }
   }
 
-  const question = welcome ? 'say-lg text-ink' : 'say text-ink'
+  const question = welcome ? 'say text-ink' : 'font-display text-xl leading-7 tracking-[-0.025em] text-balance text-ink'
   const limitValue = draft.limit === null ? 'all' : String(draft.limit)
   const limitOptions = [
     ...LIMIT_CHOICES.map((value) => ({ value: String(value), label: count(value) })),
@@ -284,12 +284,15 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
 
   return (
     <div
-      // What sits above the form: the shell's page header (123px), or the first-run page's bar (57px).
-      style={{ '--above': welcome ? '3.5625rem' : '7.6875rem' } as React.CSSProperties}
-      className="lg:grid lg:min-h-[calc(100dvh-var(--above))] lg:grid-cols-[480px_minmax(0,1fr)]"
+      // From 1024px the page is one screen: the header and steps stay at the top, the cost bar at the
+      // bottom, the map on the right, and only the questions scroll. The first-run page has a 57px bar.
+      className={cn(
+        'lg:grid lg:grid-cols-[460px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]',
+        welcome ? 'lg:h-[calc(100dvh-57px)]' : 'lg:min-h-0 lg:flex-1',
+      )}
     >
       <SearchMap
-        className="m-4 h-[220px] rounded-float border border-line sm:mx-6 sm:h-[280px] lg:sticky lg:top-4 lg:order-2 lg:my-4 lg:ml-0 lg:mr-6 lg:h-[calc(100dvh-var(--above)-2rem)]"
+        className="m-4 h-[220px] rounded-float border border-line sm:mx-6 sm:h-[280px] lg:order-2 lg:my-4 lg:ml-0 lg:mr-6 lg:h-auto"
         label="Map of the search area"
         summary={mapSummary}
         tilesUrl={tilesUrl}
@@ -310,10 +313,10 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
         onKeyDown={(event) => {
           if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
         }}
-        className="flex min-w-0 flex-col [--primitive-ring:var(--flag)] lg:order-1"
+        className="flex min-w-0 flex-col [--primitive-ring:var(--flag)] lg:order-1 lg:min-h-0 lg:border-r lg:border-line"
       >
-        <SearchSteps current={step} done={{ site: site === 'used', what: hasWhat(draft), where: hasWhere(draft) }} onGo={goTo} className="sticky top-0 z-10 border-b border-line bg-paper px-4 sm:px-6" />
-        <div className="flex-1 space-y-10 px-4 py-8 sm:px-6">
+        <SearchSteps current={step} done={{ site: site === 'used', what: hasWhat(draft), where: hasWhere(draft) }} onGo={goTo} className="sticky top-0 z-10 shrink-0 border-b border-line bg-paper px-4 sm:px-6" />
+        <div className="flex-1 space-y-8 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain [&>section]:scroll-mt-16 lg:[&>section]:scroll-mt-6">
           {welcome ? (
             <p className="text-ink-2">
               Say what and where, and you get a list of local businesses, each with the website, phone and email we can find.
@@ -339,8 +342,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
             }}
           />
 
-          <section ref={whatRef} className="space-y-4">
-            <p aria-hidden="true" className="eyebrow text-ink-3">02 · What</p>
+          <section ref={whatRef} className="space-y-3">
             <h2 id={ids.what} className={question}>
               What kind of business are you looking for?
             </h2>
@@ -357,8 +359,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
             />
           </section>
 
-          <section ref={whereRef} className={cn('space-y-4 transition-opacity duration-[var(--dur-move)]', !hasWhat(draft) && !hasWhere(draft) && 'opacity-60')}>
-            <p aria-hidden="true" className="eyebrow text-ink-3">03 · Where</p>
+          <section ref={whereRef} className={cn('space-y-3 transition-opacity duration-[var(--dur-move)]', !hasWhat(draft) && !hasWhere(draft) && 'opacity-60')}>
             <h2 id={ids.where} className={question}>
               Where should we look?
             </h2>
@@ -430,8 +431,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
           ) : null}
         </div>
 
-        <div ref={costRef} className="sticky bottom-0 z-10 space-y-3 border-t border-line bg-paper px-4 py-4 max-sm:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] sm:px-6" data-testid="cost">
-          <p aria-hidden="true" className="eyebrow text-ink-3 max-sm:hidden">04 · Review</p>
+        <div ref={costRef} className="sticky bottom-0 z-10 shrink-0 space-y-3 border-t border-line bg-paper-raised px-4 py-4 shadow-[0_-8px_24px_-16px_color-mix(in_srgb,var(--ink)_30%,transparent)] max-sm:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] sm:px-6" data-testid="cost">
           {awaitingVerification ? (
             <div className="space-y-3">
               <p className="text-ink">Confirm your email to get your {count(meta.signup_credits)} starting credits.</p>
@@ -442,7 +442,7 @@ export function NewSearch({ initial, limitGiven, tilesUrl, welcome = false }: Pr
             </div>
           ) : (
             <>
-              <div aria-live="polite" className="min-h-11 space-y-0.5">
+              <div aria-live="polite" className="min-h-10 space-y-0.5 text-sm leading-5">
                 {refusal ? (
                   <p role="alert" className="flex items-start gap-2 text-danger">
                     <WarningCircle aria-hidden="true" className="mt-[3px] size-4 shrink-0" />

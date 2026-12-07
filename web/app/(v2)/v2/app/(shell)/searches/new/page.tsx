@@ -10,9 +10,10 @@ export const metadata: Metadata = { title: 'New search' }
 export default async function NewSearchPage({ searchParams }: { searchParams: Promise<PageSearchParams> }) {
   const query = toQuery(await searchParams)
   return (
-    <>
-      <PageHeader eyebrow="Searches" title="New search" context="Say what and where. You see the cost before anything is spent." />
+    // One screen tall from 1024px, so the header stays put and only the questions scroll.
+    <div className="flex flex-col lg:h-dvh">
+      <PageHeader eyebrow="Searches" title="New search" />
       <NewSearch initial={draftFromQuery(query)} limitGiven={query.has('n')} tilesUrl={mapTilesUrl()} />
-    </>
+    </div>
   )
 }
